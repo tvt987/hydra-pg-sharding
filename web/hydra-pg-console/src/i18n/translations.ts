@@ -289,8 +289,8 @@ export const TRANSLATIONS: Record<Lang, TranslationPack> = {
     engineBadge: ".NET 10 + THREE.JS TWIN",
     tabs: {
       ring: "01 // VÒNG SHARD 3D & TÁCH HOT-TENANT",
-      mvcc: "02 // PHÌNH TUPLE MVCC & XID WRAPAROUND 2^31",
-      planner: "03 // TRÌNH LẬP KẾ HOẠCH SQL CO-LOCATED vs SCATTER-GATHER",
+      mvcc: "02 // PHÌNH MVCC & XID WRAPAROUND 2^31",
+      planner: "03 // KẾ HOẠCH SQL CO-LOCATED vs SCATTER-GATHER",
       ddl: "04 // XUẤT DDL CITUS / PG_PARTMAN",
     },
     common: {

@@ -62,8 +62,8 @@ function createCameraTarget(preset: CameraPreset, hotAngle: number): {
     };
   }
   return {
-    pos: new THREE.Vector3(9.4, 8.2, 10.8),
-    look: new THREE.Vector3(0, 1.4, 0),
+    pos: new THREE.Vector3(10.4, 9.2, 11.8),
+    look: new THREE.Vector3(0, 1.85, 0),
   };
 }
 
@@ -193,8 +193,8 @@ export default function ShardRing3D({
     scene.fog = new THREE.Fog("#F3F1E8", 22, 46);
 
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
-    camera.position.set(9.4, 8.2, 10.8);
-    camera.lookAt(0, 1.4, 0);
+    camera.position.set(10.4, 9.2, 11.8);
+    camera.lookAt(0, 1.85, 0);
 
     // Cleanroom daylight studio lighting
     const hemi = new THREE.HemisphereLight("#FFFFFF", "#D6D3C4", 1.15);
@@ -403,9 +403,9 @@ export default function ShardRing3D({
               ? "#059669"
               : "#1D4ED8";
 
-        // Scale tower height realistically from loadSharePct (0..88% -> 0.65..6.4 units)
-        const targetHeight = Math.max(0.65, Math.min(6.4, 0.45 + shard.loadSharePct * 0.068));
-        const targetBloatHeight = Math.max(0.14, Math.min(1.5, shard.deadTupleBloatPct * 0.03));
+        // Scale tower height realistically from loadSharePct (0..88% -> 0.65..4.75 units so peak fits comfortably in frame)
+        const targetHeight = Math.max(0.65, Math.min(4.75, 0.45 + shard.loadSharePct * 0.05));
+        const targetBloatHeight = Math.max(0.14, Math.min(1.1, shard.deadTupleBloatPct * 0.022));
 
         const liveMat = new THREE.MeshStandardMaterial({
           color: baseColor,

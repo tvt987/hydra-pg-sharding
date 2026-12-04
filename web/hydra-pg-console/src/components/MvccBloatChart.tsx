@@ -135,8 +135,7 @@ export default function MvccBloatChart({
         )}
 
         {trajectory
-          .filter((p) => p.vacuumTriggered)
-          .slice(0, 24)
+          .filter((p, idx) => p.vacuumTriggered && idx % 2 === 0)
           .map((p) => (
             <circle
               key={`dot-${p.hour}`}
