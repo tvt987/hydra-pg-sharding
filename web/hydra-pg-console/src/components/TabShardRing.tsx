@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import {
   Camera,
   Flame,
@@ -30,6 +30,10 @@ interface TabShardRingProps {
   visualMode: ClusterVisualMode;
   onChangeVisualMode: (mode: ClusterVisualMode) => void;
   rebalanceResult: RebalanceResult;
+  paused?: boolean;
+  onTogglePause?: () => void;
+  cameraResetSeq?: number;
+  onResetCamera?: () => void;
 }
 
 export default function TabShardRing({
@@ -39,9 +43,19 @@ export default function TabShardRing({
   visualMode,
   onChangeVisualMode,
   rebalanceResult,
+  paused = false,
+  onTogglePause,
+  cameraResetSeq = 0,
+  onResetCamera,
 }: TabShardRingProps) {
   const [cameraPreset, setCameraPreset] = useState<CameraPreset>("RING");
   const [probeKey, setProbeKey] = useState("tenant-enterprise-hot#b000");
+
+  useEffect(() => {
+    if (cameraResetSeq > 0) {
+      setCameraPreset("RING");
+    }
+  }, [cameraResetSeq]);
 
   const baseline = useMemo(
     () =>
@@ -253,7 +267,7 @@ export default function TabShardRing({
             </div>
 
             {/* Camera preset buttons */}
-            <div className="flex items-center gap-1.5 rounded-lg border border-[#E5E2D7] bg-[#F9F8F4] p-1">
+            <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-[#E5E2D7] bg-[#F9F8F4] p-1">
               <Camera className="ml-1.5 h-3.5 w-3.5 text-[#6B7280]" />
               {(
                 [
@@ -275,6 +289,32 @@ export default function TabShardRing({
                   {label}
                 </button>
               ))}
+              {onTogglePause && (
+                <button
+                  type="button"
+                  onClick={onTogglePause}
+                  aria-pressed={paused}
+                  title="Space"
+                  className={`rounded-md px-2.5 py-1 text-[11px] font-mono-tech font-semibold transition ${
+                    paused
+                      ? "bg-[#D97706] text-white shadow-xs"
+                      : "text-[#4B5563] hover:bg-white hover:text-[#111827]"
+                  }`}
+                >
+                  {paused ? t.tab1.btnPlay : t.tab1.btnPause}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setCameraPreset("RING");
+                  onResetCamera?.();
+                }}
+                title="R"
+                className="rounded-md px-2.5 py-1 text-[11px] font-mono-tech font-semibold text-[#4B5563] transition hover:bg-white hover:text-[#111827]"
+              >
+                {t.tab1.btnResetCam}
+              </button>
             </div>
           </div>
 
@@ -320,6 +360,10 @@ export default function TabShardRing({
               cameraPreset={cameraPreset}
               vnodesPerShard={rebalanceReq.vnodesPerShard}
               dragHint={t.tab1.dragHint}
+              paused={paused}
+              resetSignal={cameraResetSeq}
+              pausedLabel={t.tab1.pausedGpu}
+              reducedLabel={t.tab1.reducedGpu}
             />
           </Suspense>
         </div>

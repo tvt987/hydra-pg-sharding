@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import type { ShardLoadSnapshot } from "../engine";
+import {
+  clampFrameDelta,
+  createFpsWindow,
+  recordFpsFrame,
+  shouldRunRenderLoop,
+} from "../utils/studioMotion";
 
 export type CameraPreset = "RING" | "HOT_SHARD" | "TOP";
 export type ClusterVisualMode = "BALANCED" | "HOT_SPIKE" | "REBALANCED";
@@ -12,6 +18,10 @@ interface ShardRing3DProps {
   cameraPreset: CameraPreset;
   vnodesPerShard: number;
   dragHint: string;
+  paused?: boolean;
+  resetSignal?: number;
+  pausedLabel?: string;
+  reducedLabel?: string;
 }
 
 interface TowerVisual {
@@ -137,14 +147,27 @@ export default function ShardRing3D({
   cameraPreset,
   vnodesPerShard,
   dragHint,
+  paused = false,
+  resetSignal = 0,
+  pausedLabel = "PAUSED | 0 GPU",
+  reducedLabel = "REDUCED | 0 GPU",
 }: ShardRing3DProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
+  const fpsPillRef = useRef<HTMLSpanElement | null>(null);
   const [webglFailed, setWebglFailed] = useState(false);
 
   const propsRef = useRef({ shards, hotShardId, mode, cameraPreset, vnodesPerShard });
   propsRef.current = { shards, hotShardId, mode, cameraPreset, vnodesPerShard };
 
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
+
+  const labelsRef = useRef({ paused: pausedLabel, reduced: reducedLabel });
+  labelsRef.current = { paused: pausedLabel, reduced: reducedLabel };
+
   const rebuildTowersRef = useRef<(() => void) | null>(null);
+  const syncLoopRef = useRef<(() => void) | null>(null);
+  const renderOnceRef = useRef<(() => void) | null>(null);
   const cameraTargetRef = useRef(createCameraTarget("RING", Math.PI * 0.66));
   const userOrbitOffsetRef = useRef({ theta: 0, phi: 0, zoom: 1 });
 
@@ -156,11 +179,17 @@ export default function ShardRing3D({
     const hotAngle = (idx / Math.max(1, shards.length)) * Math.PI * 2;
     cameraTargetRef.current = createCameraTarget(cameraPreset, hotAngle);
     userOrbitOffsetRef.current = { theta: 0, phi: 0, zoom: 1 };
-  }, [cameraPreset, hotShardId, shards.length]);
+    renderOnceRef.current?.();
+  }, [cameraPreset, hotShardId, shards.length, resetSignal]);
 
   useEffect(() => {
     rebuildTowersRef.current?.();
+    renderOnceRef.current?.();
   }, [shards, hotShardId, mode, vnodesPerShard]);
+
+  useEffect(() => {
+    syncLoopRef.current?.();
+  }, [paused, pausedLabel, reducedLabel]);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -560,6 +589,7 @@ export default function ShardRing3D({
         -0.45,
         Math.min(0.55, userOrbitOffsetRef.current.phi + dy * 0.005)
       );
+      if (rafId === null) renderFrame(0, false);
     };
     const onPointerUp = () => {
       isDragging = false;
@@ -570,6 +600,7 @@ export default function ShardRing3D({
         0.65,
         Math.min(1.55, userOrbitOffsetRef.current.zoom + e.deltaY * 0.0008)
       );
+      if (rafId === null) renderFrame(0, false);
     };
 
     renderer.domElement.addEventListener("pointerdown", onPointerDown);
@@ -585,41 +616,62 @@ export default function ShardRing3D({
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
         renderer.setSize(w, h);
+        if (rafId === null) renderFrame(0, false);
       }
     });
     resizeObserver.observe(container);
 
-    let rafId = 0;
-    const clock = new THREE.Clock();
+    // Wave 9: 60Hz/120Hz rAF lifecycle with visibilitychange + IntersectionObserver + reduced-motion
+    const reducedMotionQuery =
+      typeof window.matchMedia === "function"
+        ? window.matchMedia("(prefers-reduced-motion: reduce)")
+        : null;
+    let prefersReducedMotion = reducedMotionQuery?.matches ?? false;
+    let isDocHidden = typeof document !== "undefined" ? document.hidden : false;
+    let isInViewport = true;
+    let rafId: number | null = null;
+    let lastFrameTs: number | null = null;
+    let elapsed = 0;
+    const fpsWindow = createFpsWindow(performance.now());
     const currentLook = new THREE.Vector3(0, 1.4, 0);
+    const scratchRel = new THREE.Vector3();
+    const scratchSpherical = new THREE.Spherical();
+    const scratchDesiredPos = new THREE.Vector3();
 
-    const animate = () => {
-      rafId = window.requestAnimationFrame(animate);
-      const dt = Math.min(clock.getDelta(), 0.05);
-      const elapsed = clock.elapsedTime;
+    const setFpsPillState = (text: string, state: "live" | "paused") => {
+      const el = fpsPillRef.current;
+      if (!el) return;
+      el.textContent = text;
+      el.dataset.state = state;
+    };
 
-      corePrism.rotation.y += dt * 0.7;
-      coreOrbitRing.rotation.z -= dt * 0.9;
+    const renderFrame = (dt: number, advanceAnim: boolean) => {
+      if (advanceAnim) {
+        elapsed += dt;
+        corePrism.rotation.y += dt * 0.7;
+        coreOrbitRing.rotation.z -= dt * 0.9;
+      }
 
-      // Animate towers & hot-shard crimson pulse
+      // Animate towers & hot-shard crimson pulse (exponential damping invariant across 60Hz/120Hz)
+      const towerAlpha = advanceAnim ? 1 - Math.exp(-6.0 * dt) : 1;
       for (const t of towers) {
         const curY = t.liveMesh.scale.y;
-        const nextY = THREE.MathUtils.lerp(curY, t.targetHeight, Math.min(1, dt * 6));
+        const nextY = THREE.MathUtils.lerp(curY, t.targetHeight, towerAlpha);
         t.liveMesh.scale.y = nextY;
         t.liveMesh.position.y = 0.28 + nextY / 2;
 
         const nextBloat = THREE.MathUtils.lerp(
           t.bloatMesh.scale.y,
           t.targetBloatHeight,
-          Math.min(1, dt * 6)
+          towerAlpha
         );
         t.bloatMesh.scale.y = nextBloat;
         t.bloatMesh.position.y = 0.28 + nextY + nextBloat / 2 + 0.05;
 
         if (t.isHot) {
-          const pulse = 1 + Math.sin(elapsed * 5.2) * 0.16;
+          const pulse = prefersReducedMotion ? 1.08 : 1 + Math.sin(elapsed * 5.2) * 0.16;
           t.haloMesh.scale.set(pulse, pulse, 1);
-          t.liveMat.emissiveIntensity = 0.35 + Math.sin(elapsed * 4.5) * 0.18;
+          t.liveMat.emissiveIntensity = prefersReducedMotion ? 0.42 : 0.35 + Math.sin(elapsed * 4.5) * 0.18;
         } else {
           t.haloMesh.scale.set(1, 1, 1);
         }
@@ -630,7 +682,9 @@ export default function ShardRing3D({
         const attr = particleGeom.getAttribute("position") as THREE.BufferAttribute;
         for (let i = 0; i < tracks.length; i++) {
           const tr = tracks[i];
-          tr.progress = (tr.progress + dt * tr.speed) % 1;
+          if (advanceAnim) {
+            tr.progress = (tr.progress + dt * tr.speed) % 1;
+          }
           const u = tr.progress;
           const inv = 1 - u;
           const px = inv * inv * tr.start.x + 2 * inv * u * tr.control.x + u * u * tr.end.x;
@@ -641,26 +695,123 @@ export default function ShardRing3D({
         attr.needsUpdate = true;
       }
 
-      // Smoothly interpolate camera with user orbit offset
+      // Smoothly interpolate camera with user orbit offset (zero per-frame Vector3 allocations)
       const base = cameraTargetRef.current;
       const { theta, phi, zoom } = userOrbitOffsetRef.current;
-      const rel = base.pos.clone().sub(base.look).multiplyScalar(zoom);
-      const spherical = new THREE.Spherical().setFromVector3(rel);
-      spherical.theta += theta + (propsRef.current.cameraPreset === "RING" && !isDragging ? Math.sin(elapsed * 0.18) * 0.08 : 0);
-      spherical.phi = Math.max(0.08, Math.min(Math.PI / 2 - 0.08, spherical.phi + phi));
-      const desiredPos = new THREE.Vector3().setFromSpherical(spherical).add(base.look);
+      scratchRel.copy(base.pos).sub(base.look).multiplyScalar(zoom);
+      scratchSpherical.setFromVector3(scratchRel);
+      const sway =
+        propsRef.current.cameraPreset === "RING" && !isDragging && !prefersReducedMotion
+          ? Math.sin(elapsed * 0.18) * 0.08
+          : 0;
+      scratchSpherical.theta += theta + sway;
+      scratchSpherical.phi = Math.max(0.08, Math.min(Math.PI / 2 - 0.08, scratchSpherical.phi + phi));
+      scratchDesiredPos.setFromSpherical(scratchSpherical).add(base.look);
 
-      camera.position.lerp(desiredPos, Math.min(1, dt * 5.5));
-      currentLook.lerp(base.look, Math.min(1, dt * 5.5));
+      const camAlpha = advanceAnim ? 1 - Math.exp(-5.5 * dt) : 1;
+      camera.position.lerp(scratchDesiredPos, camAlpha);
+      currentLook.lerp(base.look, camAlpha);
       camera.lookAt(currentLook);
 
       renderer.render(scene, camera);
     };
 
-    animate();
+    const animate = (now: number) => {
+      if (
+        !shouldRunRenderLoop({
+          hidden: isDocHidden,
+          inViewport: isInViewport,
+          userPaused: pausedRef.current,
+          reducedMotion: prefersReducedMotion,
+        })
+      ) {
+        rafId = null;
+        lastFrameTs = null;
+        return;
+      }
+      rafId = window.requestAnimationFrame(animate);
+      const dt = lastFrameTs === null ? 0 : Math.min(clampFrameDelta(now, lastFrameTs, 0.05), 0.05);
+      lastFrameTs = now;
+
+      renderFrame(dt, true);
+
+      const fpsText = recordFpsFrame(fpsWindow, now, 500);
+      if (fpsText) {
+        setFpsPillState(fpsText, "live");
+      }
+    };
+
+    const syncLoop = () => {
+      const active = shouldRunRenderLoop({
+        hidden: isDocHidden,
+        inViewport: isInViewport,
+        userPaused: pausedRef.current,
+        reducedMotion: prefersReducedMotion,
+      });
+      if (active) {
+        if (rafId === null) {
+          lastFrameTs = null;
+          fpsWindow.frames = 0;
+          fpsWindow.windowStartMs = performance.now();
+          setFpsPillState(`${fpsWindow.lastFps} FPS | ${fpsWindow.lastFrameMs.toFixed(1)} ms`, "live");
+          rafId = window.requestAnimationFrame(animate);
+        }
+      } else {
+        if (rafId !== null) {
+          window.cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        lastFrameTs = null;
+        setFpsPillState(prefersReducedMotion ? labelsRef.current.reduced : labelsRef.current.paused, "paused");
+        if (!isDocHidden && isInViewport) {
+          renderFrame(0, false);
+        }
+      }
+    };
+
+    syncLoopRef.current = syncLoop;
+    renderOnceRef.current = () => {
+      if (rafId === null && !isDocHidden && isInViewport) {
+        renderFrame(0, false);
+      }
+    };
+
+    const onVisibilityChange = () => {
+      isDocHidden = document.hidden;
+      syncLoop();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    let intersectionObserver: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== "undefined") {
+      intersectionObserver = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[entries.length - 1];
+          if (!entry) return;
+          isInViewport = entry.isIntersecting;
+          syncLoop();
+        },
+        { threshold: 0.05 }
+      );
+      intersectionObserver.observe(container);
+    }
+
+    const onReducedMotionChange = (ev: MediaQueryListEvent) => {
+      prefersReducedMotion = ev.matches;
+      syncLoop();
+    };
+    reducedMotionQuery?.addEventListener("change", onReducedMotionChange);
+
+    renderFrame(0, false);
+    syncLoop();
 
     return () => {
-      window.cancelAnimationFrame(rafId);
+      syncLoopRef.current = null;
+      renderOnceRef.current = null;
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      intersectionObserver?.disconnect();
+      reducedMotionQuery?.removeEventListener("change", onReducedMotionChange);
       resizeObserver.disconnect();
       renderer.domElement.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointermove", onPointerMove);
@@ -668,6 +819,13 @@ export default function ShardRing3D({
       renderer.domElement.removeEventListener("wheel", onWheel);
       clearGroup(towersGroup);
       clearGroup(tethersGroup);
+      clearGroup(coreGroup);
+      gridPolar.geometry.dispose();
+      if (Array.isArray(gridPolar.material)) {
+        gridPolar.material.forEach((m) => m.dispose());
+      } else {
+        gridPolar.material.dispose();
+      }
       floorGeom.dispose();
       floorMat.dispose();
       hashRingGeom.dispose();
@@ -698,6 +856,15 @@ export default function ShardRing3D({
         className="h-full w-full cursor-grab active:cursor-grabbing"
         aria-label="Interactive 3D Distributed PostgreSQL Shard Ring"
       />
+      <span
+        ref={fpsPillRef}
+        className="stage-fps-pill pointer-events-none absolute right-3 top-3 rounded-full border border-[#BFDBFE] bg-white/90 px-2.5 py-1 font-mono-tech text-[11px] font-bold text-[#1D4ED8] backdrop-blur-sm"
+        data-testid="stage-fps-pill"
+        data-state="live"
+        aria-live="off"
+      >
+        60 FPS | 16.7 ms
+      </span>
       <div className="pointer-events-none absolute bottom-3 left-3 flex flex-wrap items-center gap-2 rounded-lg border border-[#E5E2D7]/90 bg-white/90 px-3 py-1.5 text-[11px] font-mono-tech text-[#4B5563] backdrop-blur-sm">
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-full bg-[#1D4ED8]" />

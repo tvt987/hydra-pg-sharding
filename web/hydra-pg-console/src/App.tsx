@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Database, Globe, Layers } from "lucide-react";
 import {
   DEFAULT_MVCC_REQUEST,
@@ -11,6 +11,7 @@ import {
 } from "./engine";
 import { TRANSLATIONS, type Lang } from "./i18n/translations";
 import type { ClusterVisualMode } from "./components/ShardRing3D";
+import { resolveStudioShortcut } from "./utils/studioMotion";
 
 const TabShardRing = lazy(() => import("./components/TabShardRing"));
 const TabMvccLab = lazy(() => import("./components/TabMvccLab"));
@@ -18,10 +19,39 @@ const TabSqlPlanner = lazy(() => import("./components/TabSqlPlanner"));
 const TabDdlExport = lazy(() => import("./components/TabDdlExport"));
 
 type WorkbenchTab = "ring" | "mvcc" | "planner" | "ddl";
+const WORKBENCH_TABS: WorkbenchTab[] = ["ring", "mvcc", "planner", "ddl"];
 
 export default function App() {
   const [lang, setLang] = useState<Lang>("en");
   const [activeTab, setActiveTab] = useState<WorkbenchTab>("ring");
+  const [simPaused, setSimPaused] = useState<boolean>(false);
+  const [cameraResetSeq, setCameraResetSeq] = useState<number>(0);
+  const [showShortcuts, setShowShortcuts] = useState<boolean>(false);
+
+  // Wave 9 VIP Pro Studio Keyboard Shortcuts (1-4 tabs, Space play/pause, R reset camera, L EN/VI, ? legend)
+  useEffect(() => {
+    const onKeyDown = (ev: KeyboardEvent) => {
+      const action = resolveStudioShortcut(ev, WORKBENCH_TABS.length);
+      if (!action) return;
+      if (action.type === "tab") {
+        setActiveTab(WORKBENCH_TABS[action.index]);
+      } else if (action.type === "togglePlay") {
+        ev.preventDefault();
+        setSimPaused((prev) => !prev);
+      } else if (action.type === "resetCamera") {
+        setCameraResetSeq((n) => n + 1);
+      } else if (action.type === "toggleLocale") {
+        setLang((prev) => (prev === "en" ? "vi" : "en"));
+      } else if (action.type === "toggleHelp") {
+        ev.preventDefault();
+        setShowShortcuts((prev) => !prev);
+      } else if (action.type === "closeHelp") {
+        setShowShortcuts(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const [rebalanceReq, setRebalanceReq] = useState<RebalanceRequest>(DEFAULT_REBALANCE_REQUEST);
   const [visualMode, setVisualMode] = useState<ClusterVisualMode>("HOT_SPIKE");
@@ -65,8 +95,23 @@ export default function App() {
               </div>
             </div>
 
-            {/* Bilingual EN / VI Toggle */}
+            {/* Bilingual EN / VI Toggle & VIP Shortcut Legend */}
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowShortcuts((v) => !v)}
+                aria-expanded={showShortcuts}
+                aria-label={t.shortcuts.title}
+                title="?"
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 font-mono-tech text-xs font-semibold transition ${
+                  showShortcuts
+                    ? "border-[#1D4ED8] bg-[#EFF6FF] text-[#1D4ED8]"
+                    : "border-[#E5E2D7] bg-[#F9F8F4] text-[#4B5563] hover:border-[#CBD5E1] hover:text-[#111827]"
+                }`}
+              >
+                <span className="shortcut-kbd">?</span>
+                <span>{t.shortcuts.btnLabel}</span>
+              </button>
               <div
                 className="inline-flex items-center rounded-lg border border-[#E5E2D7] bg-[#F9F8F4] p-0.5 font-mono-tech text-xs"
                 role="group"
@@ -143,6 +188,10 @@ export default function App() {
               visualMode={visualMode}
               onChangeVisualMode={setVisualMode}
               rebalanceResult={rebalanceResult}
+              paused={simPaused}
+              onTogglePause={() => setSimPaused((v) => !v)}
+              cameraResetSeq={cameraResetSeq}
+              onResetCamera={() => setCameraResetSeq((n) => n + 1)}
             />
           )}
 
@@ -182,6 +231,49 @@ export default function App() {
           <span>.NET 10 Minimal API + Deterministic TS Twin | Zero-Downtime pgoutput WAL</span>
         </div>
       </footer>
+
+      {showShortcuts && (
+        <aside
+          className="shortcut-legend-popover"
+          role="dialog"
+          aria-label={t.shortcuts.title}
+          data-testid="shortcut-legend"
+        >
+          <div className="shortcut-legend-head">
+            <span>{t.shortcuts.title}</span>
+            <button
+              type="button"
+              className="shortcut-close-btn"
+              onClick={() => setShowShortcuts(false)}
+              aria-label={t.shortcuts.close}
+            >
+              ESC
+            </button>
+          </div>
+          <ul className="shortcut-legend-list">
+            <li>
+              <kbd className="shortcut-kbd">1-4</kbd>
+              <span>{t.shortcuts.tabs}</span>
+            </li>
+            <li>
+              <kbd className="shortcut-kbd">Space</kbd>
+              <span>{t.shortcuts.playPause}</span>
+            </li>
+            <li>
+              <kbd className="shortcut-kbd">R</kbd>
+              <span>{t.shortcuts.resetCam}</span>
+            </li>
+            <li>
+              <kbd className="shortcut-kbd">L</kbd>
+              <span>{t.shortcuts.locale}</span>
+            </li>
+            <li>
+              <kbd className="shortcut-kbd">?</kbd>
+              <span>{t.shortcuts.legend}</span>
+            </li>
+          </ul>
+        </aside>
+      )}
     </div>
   );
 }

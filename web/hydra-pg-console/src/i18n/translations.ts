@@ -39,6 +39,11 @@ export interface TranslationPack {
     camRing: string;
     camHotShard: string;
     camTop: string;
+    btnPause: string;
+    btnPlay: string;
+    btnResetCam: string;
+    pausedGpu: string;
+    reducedGpu: string;
     modeBalanced: string;
     modeHotSpike: string;
     modeRebalanced: string;
@@ -139,6 +144,16 @@ export interface TranslationPack {
     healthTab: string;
     summaryNote: string;
   };
+  shortcuts: {
+    btnLabel: string;
+    title: string;
+    tabs: string;
+    playPause: string;
+    resetCam: string;
+    locale: string;
+    legend: string;
+    close: string;
+  };
 }
 
 export const TRANSLATIONS: Record<Lang, TranslationPack> = {
@@ -181,6 +196,11 @@ export const TRANSLATIONS: Record<Lang, TranslationPack> = {
       camRing: "RING",
       camHotShard: "HOT SHARD",
       camTop: "TOP",
+      btnPause: "PAUSE",
+      btnPlay: "PLAY",
+      btnResetCam: "RESET",
+      pausedGpu: "PAUSED | 0 GPU",
+      reducedGpu: "REDUCED | 0 GPU",
       modeBalanced: "BALANCED BASELINE",
       modeHotSpike: "HOT-SHARD SKEW SPIKE",
       modeRebalanced: "LIVE REBALANCED",
@@ -281,6 +301,16 @@ export const TRANSLATIONS: Record<Lang, TranslationPack> = {
       healthTab: "XID WRAPAROUND TELEMETRY",
       summaryNote: "All DDL identifiers are sanitized against SQL injection and validated against active cluster bounds.",
     },
+    shortcuts: {
+      btnLabel: "KEYS",
+      title: "HYDRA PG STUDIO SHORTCUTS",
+      tabs: "Switch PG sharding workbenches",
+      playPause: "Play / Pause 3D shard ring",
+      resetCam: "Reset 3D camera smoothly",
+      locale: "Toggle EN / VI language",
+      legend: "Toggle shortcut legend",
+      close: "Close legend",
+    },
   },
   vi: {
     brandTitle: "HYDRA PG",
@@ -321,6 +351,11 @@ export const TRANSLATIONS: Record<Lang, TranslationPack> = {
       camRing: "TOÀN VÒNG",
       camHotShard: "SHARD NÓNG",
       camTop: "NHÌN ĐỈNH",
+      btnPause: "TẠM DỪNG",
+      btnPlay: "CHẠY",
+      btnResetCam: "ĐẶT LẠI",
+      pausedGpu: "TẠM DỪNG | 0 GPU",
+      reducedGpu: "GIẢM CHUYỂN ĐỘNG | 0 GPU",
       modeBalanced: "CÂN BẰNG GỐC",
       modeHotSpike: "LỆCH TẢI SHARD NÓNG",
       modeRebalanced: "ĐÃ TÁCH & CÂN BẰNG",
@@ -420,6 +455,16 @@ export const TRANSLATIONS: Record<Lang, TranslationPack> = {
       logicalTab: "KỊCH BẢN TÁCH LOGICAL REP",
       healthTab: "TRUY VẤN GIÁM SÁT TRÀN XID",
       summaryNote: "Mọi định danh SQL đều được làm sạch an toàn chống SQL Injection và kiểm tra biên cụm.",
+    },
+    shortcuts: {
+      btnLabel: "PHÍM TẮT",
+      title: "PHÍM TẮT STUDIO HYDRA PG",
+      tabs: "Chuyển đổi 4 tab phân mảnh PG",
+      playPause: "Tạm dừng / chạy vòng shard 3D",
+      resetCam: "Đặt lại góc camera 3D mượt",
+      locale: "Chuyển đổi ngôn ngữ EN / VI",
+      legend: "Bật / tắt bảng phím tắt",
+      close: "Đóng bảng phím tắt",
     },
   },
 };

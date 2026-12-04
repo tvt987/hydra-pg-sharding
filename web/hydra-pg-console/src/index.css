@@ -14,6 +14,7 @@
 
 :root {
   color-scheme: light;
+  --ease-studio: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 html,
@@ -24,6 +25,7 @@ body {
   color: #111827;
   font-family: "Space Grotesk", system-ui, -apple-system, sans-serif;
   overflow-x: hidden;
+  overscroll-behavior: contain;
 }
 
 .font-mono-tech {
@@ -34,6 +36,7 @@ body {
   background-color: #FFFFFF;
   border: 1px solid #E5E2D7;
   box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04), 0 4px 16px rgba(17, 24, 39, 0.025);
+  transition: border-color 180ms var(--ease-studio), box-shadow 180ms var(--ease-studio);
 }
 
 .cleanroom-grid-bg {
@@ -45,4 +48,125 @@ body {
 
 input[type="range"] {
   accent-color: #1D4ED8;
+}
+
+/* Wave 9 VIP Pro Ultra Smoothness, Live FPS Telemetry Pill & Shortcut Legend */
+button {
+  transition-timing-function: var(--ease-studio);
+}
+
+footer {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 120px;
+}
+
+pre {
+  overscroll-behavior: contain;
+}
+
+.stage-fps-pill[data-state="paused"] {
+  border-color: #FCD34D;
+  background-color: rgba(255, 251, 235, 0.94);
+  color: #B45309;
+}
+
+.shortcut-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #1D4ED8;
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.shortcut-legend-popover {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 60;
+  width: min(320px, calc(100vw - 24px));
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid #CBD5E1;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 14px 36px rgba(17, 24, 39, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.shortcut-legend-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #E5E2D7;
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #1D4ED8;
+}
+
+.shortcut-close-btn {
+  appearance: none;
+  cursor: pointer;
+  padding: 2px 7px;
+  border-radius: 4px;
+  border: 1px solid #E5E2D7;
+  background: #F9F8F4;
+  color: #4B5563;
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  transition: border-color 180ms var(--ease-studio), color 180ms var(--ease-studio);
+}
+
+.shortcut-close-btn:hover {
+  border-color: #1D4ED8;
+  color: #1D4ED8;
+}
+
+.shortcut-legend-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.shortcut-legend-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  color: #374151;
+}
+
+@media print {
+  footer {
+    content-visibility: visible;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
