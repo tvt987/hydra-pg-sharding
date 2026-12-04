@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Space Grotesk", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-ivory: #F9F8F4;
+  --color-ivory-surface: #FFFFFF;
+  --color-ivory-border: #E5E2D7;
+  --color-pg-cobalt: #1D4ED8;
+  --color-pg-emerald: #059669;
+  --color-pg-amber: #D97706;
+  --color-pg-crimson: #DC2626;
+}
+
+:root {
+  color-scheme: light;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: #F9F8F4;
+  color: #111827;
+  font-family: "Space Grotesk", system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
+}
+
+.font-mono-tech {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+.cleanroom-card {
+  background-color: #FFFFFF;
+  border: 1px solid #E5E2D7;
+  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04), 0 4px 16px rgba(17, 24, 39, 0.025);
+}
+
+.cleanroom-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(29, 78, 216, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(29, 78, 216, 0.045) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+input[type="range"] {
+  accent-color: #1D4ED8;
+}

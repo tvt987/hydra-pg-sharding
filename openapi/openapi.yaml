@@ -1,0 +1,385 @@
+openapi: 3.1.0
+info:
+  title: Hydra PG Sharding & MVCC Freeze Lab API
+  version: 3.0.0
+  description: >
+    Deterministic distributed PostgreSQL sharding simulation, 128-vnode consistent-hash
+    rebalancer, MVCC tuple bloat & 2^31 XID wraparound freeze simulator, distributed SQL
+    planner (co-located vs scatter-gather), and Citus / pg_partman DDL export engine.
+servers:
+  - url: http://localhost:8080
+    description: Local .NET 10 Minimal API container
+paths:
+  /health:
+    get:
+      summary: Service health & deterministic hash-ring self-check
+      operationId: getHealth
+      responses:
+        "200":
+          description: Healthy engine status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+  /api/v1/shards/rebalance:
+    post:
+      summary: Simulate hot-tenant split-shard zero-downtime rebalance
+      operationId: simulateShardRebalance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RebalanceRequest"
+      responses:
+        "200":
+          description: Rebalance simulation telemetry and logical replication phases
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RebalanceResult"
+        "400":
+          description: Invalid rebalance parameter bounds
+  /api/v1/mvcc/simulate-vacuum:
+    post:
+      summary: Simulate PostgreSQL MVCC tuple bloat and 2^31 XID wraparound freeze horizon
+      operationId: simulateMvccVacuum
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MvccSimulationRequest"
+      responses:
+        "200":
+          description: MVCC bloat trajectory, HOT update ratio, and XID freeze risk profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MvccSimulationResult"
+        "400":
+          description: Invalid MVCC simulation parameter bounds
+  /api/v1/planner/explain:
+    post:
+      summary: Explain distributed SQL join plan (Co-Located vs Scatter-Gather)
+      operationId: explainDistributedSql
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SqlPlanRequest"
+      responses:
+        "200":
+          description: Distributed execution plan breakdown and EXPLAIN ANALYZE output
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SqlPlanResult"
+        "400":
+          description: Invalid SQL planner parameters
+  /api/v1/cluster/export-ddl:
+    post:
+      summary: Generate production Citus, pg_partman, and logical split runbook DDL
+      operationId: exportClusterDdl
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DdlExportRequest"
+      responses:
+        "200":
+          description: Generated SQL DDL artifacts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DdlExportResult"
+        "400":
+          description: Invalid DDL export parameters
+
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      required: [service, version, status, defaultVnodesPerShard, deterministicSelfCheckHash, timestampUtc]
+      properties:
+        service:
+          type: string
+          example: hydra-pg-dotnet
+        version:
+          type: string
+          example: 3.0.0
+        status:
+          type: string
+          example: healthy
+        defaultVnodesPerShard:
+          type: integer
+          example: 128
+        deterministicSelfCheckHash:
+          type: string
+        timestampUtc:
+          type: string
+          format: date-time
+    RebalanceRequest:
+      type: object
+      properties:
+        shardCount:
+          type: integer
+          minimum: 4
+          maximum: 16
+          default: 6
+        vnodesPerShard:
+          type: integer
+          minimum: 16
+          maximum: 512
+          default: 128
+        hashAlgorithm:
+          type: string
+          enum: [SHA256, FNV1A]
+          default: SHA256
+        totalLogicalKeys:
+          type: integer
+          minimum: 1000
+          maximum: 10000000
+          default: 100000
+        hotShardIndex:
+          type: integer
+          minimum: 1
+          maximum: 16
+          default: 3
+        hotTenantTrafficPct:
+          type: number
+          minimum: 0
+          maximum: 92
+          default: 82.0
+        splitAdditionalShards:
+          type: integer
+          minimum: 1
+          maximum: 8
+          default: 2
+        hotTenantSaltedBuckets:
+          type: integer
+          minimum: 8
+          maximum: 4096
+          default: 1024
+        avgRowBytes:
+          type: integer
+          default: 512
+        walBandwidthMbps:
+          type: number
+          minimum: 10
+          maximum: 2000
+          default: 125.0
+        writeQpsDuringMigration:
+          type: integer
+          default: 4500
+    RebalanceResult:
+      type: object
+      properties:
+        hashAlgorithm:
+          type: string
+        initialShardCount:
+          type: integer
+        finalShardCount:
+          type: integer
+        hotShardId:
+          type: string
+        skewBeforePct:
+          type: number
+        skewAfterPct:
+          type: number
+        exactKeysMoved:
+          type: integer
+        walLogicalReplicationLagMs:
+          type: number
+        cutoverLockMs:
+          type: number
+        downtimeMs:
+          type: integer
+    MvccSimulationRequest:
+      type: object
+      properties:
+        tableName:
+          type: string
+          default: orders_shard_03
+        liveTuples:
+          type: integer
+          minimum: 10000
+          maximum: 500000000
+          default: 12000000
+        avgTupleBytes:
+          type: integer
+          minimum: 32
+          maximum: 4096
+          default: 220
+        updatesPerSec:
+          type: number
+          default: 3200
+        deletesPerSec:
+          type: number
+          default: 450
+        pageFillfactor:
+          type: integer
+          minimum: 50
+          maximum: 100
+          default: 100
+        autovacuumScaleFactor:
+          type: number
+          minimum: 0.005
+          maximum: 0.5
+          default: 0.2
+        autovacuumVacuumThreshold:
+          type: integer
+          default: 50
+        autovacuumVacuumCostLimit:
+          type: integer
+          minimum: 100
+          maximum: 10000
+          default: 200
+        autovacuumFreezeMaxAge:
+          type: integer
+          default: 200000000
+        currentTableAgeXids:
+          type: integer
+          default: 165000000
+        xidsPerSec:
+          type: number
+          default: 8500
+        horizonHours:
+          type: integer
+          minimum: 1
+          maximum: 72
+          default: 24
+    MvccSimulationResult:
+      type: object
+      properties:
+        tableName:
+          type: string
+        hotUpdateRatioPct:
+          type: number
+        peakDeadTupleBloatPct:
+          type: number
+        ioAmplificationFactor:
+          type: number
+        xidWraparoundLimit:
+          type: integer
+          example: 2147483648
+        xidRiskLevel:
+          type: string
+          enum: [SAFE, ADVISORY, ANTI_WRAPAROUND_ACTIVE, WRAPAROUND_EMERGENCY]
+        recommendedAlterTableSql:
+          type: string
+    SqlPlanRequest:
+      type: object
+      properties:
+        shardCount:
+          type: integer
+          minimum: 4
+          maximum: 16
+          default: 8
+        leftTable:
+          type: string
+          default: orders
+        rightTable:
+          type: string
+          default: order_items
+        leftShardKey:
+          type: string
+          default: tenant_id
+        rightShardKey:
+          type: string
+          default: tenant_id
+        joinColumn:
+          type: string
+          default: order_id
+        rowsPerShard:
+          type: integer
+          minimum: 1000
+          maximum: 50000000
+          default: 250000
+        networkRttMs:
+          type: number
+          minimum: 0.1
+          maximum: 50.0
+          default: 1.2
+        selectivityPct:
+          type: number
+          minimum: 0.01
+          maximum: 100.0
+          default: 0.8
+        hasSingleTenantFilter:
+          type: boolean
+          default: true
+        rightTableIsReference:
+          type: boolean
+          default: false
+    SqlPlanResult:
+      type: object
+      properties:
+        strategy:
+          type: string
+        isCoLocated:
+          type: boolean
+        totalLatencyMs:
+          type: number
+        coLocatedBaselineMs:
+          type: number
+        scatterGatherBaselineMs:
+          type: number
+        speedupVsScatterGather:
+          type: number
+        meshConnections:
+          type: integer
+        explainAnalyzeLines:
+          type: array
+          items:
+            type: string
+    DdlExportRequest:
+      type: object
+      properties:
+        schemaName:
+          type: string
+          default: hydra_core
+        distributionColumn:
+          type: string
+          default: tenant_id
+        shardCount:
+          type: integer
+          minimum: 4
+          maximum: 16
+          default: 8
+        hotShardIndex:
+          type: integer
+          default: 3
+        pageFillfactor:
+          type: integer
+          minimum: 50
+          maximum: 100
+          default: 80
+        autovacuumScaleFactor:
+          type: number
+          default: 0.02
+        autovacuumVacuumCostLimit:
+          type: integer
+          default: 2000
+        autovacuumFreezeMaxAge:
+          type: integer
+          default: 200000000
+    DdlExportResult:
+      type: object
+      properties:
+        engineVersion:
+          type: string
+        schemaName:
+          type: string
+        shardCount:
+          type: integer
+        citusDdl:
+          type: string
+        pgPartmanDdl:
+          type: string
+        logicalSplitRunbookSql:
+          type: string
+        healthCheckSql:
+          type: string

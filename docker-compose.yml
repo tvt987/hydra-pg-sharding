@@ -1,0 +1,29 @@
+services:
+  hydra-pg-api:
+    build:
+      context: ./services/hydra-pg-dotnet
+      dockerfile: Dockerfile
+    container_name: hydra-pg-api
+    ports:
+      - "8080:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/health || exit 1"]
+      interval: 20s
+      timeout: 3s
+      retries: 3
+
+  hydra-pg-console:
+    image: node:22-alpine
+    container_name: hydra-pg-console
+    working_dir: /app
+    volumes:
+      - ./web/hydra-pg-console:/app
+    ports:
+      - "5173:5173"
+    command: sh -c "npm ci && npm run dev -- --host 0.0.0.0 --port 5173"
+    depends_on:
+      - hydra-pg-api

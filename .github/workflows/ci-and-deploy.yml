@@ -1,0 +1,71 @@
+name: CI & Deploy Hydra PG Sharding
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  test-dotnet-backend:
+    name: .NET 10 Distributed PG Engine (xUnit)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/hydra-pg-dotnet
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - run: dotnet test HydraPg.sln -c Release --nologo
+
+  build-and-test-web:
+    name: Hydra PG Console (Vitest + Three.js + Vite Build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web/hydra-pg-console
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: web/hydra-pg-console/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: cp dist/index.html dist/404.html
+      - name: Configure GitHub Pages
+        if: github.event_name != 'pull_request'
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - name: Upload Pages artifact
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/hydra-pg-console/dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: [test-dotnet-backend, build-and-test-web]
+    if: github.event_name != 'pull_request'
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
