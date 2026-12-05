@@ -136,6 +136,145 @@ public sealed class ConsistentHashRing
             | digest[3];
     }
 
+    public static ulong ComputeSha256Uint64(string key)
+    {
+        byte[] bytes = Encoding.UTF8.GetBytes(key);
+        Span<byte> digest = stackalloc byte[32];
+        SHA256.HashData(bytes, digest);
+        ulong hi = ((ulong)digest[0] << 24)
+            | ((ulong)digest[1] << 16)
+            | ((ulong)digest[2] << 8)
+            | digest[3];
+        ulong lo = ((ulong)digest[4] << 24)
+            | ((ulong)digest[5] << 16)
+            | ((ulong)digest[6] << 8)
+            | digest[7];
+        return (hi << 32) | lo;
+    }
+
+    /// <summary>
+    /// Lamping &amp; Veach (2014) Jump Consistent Hash: O(ln N) zero-memory minimal key relocation.
+    /// </summary>
+    public static int ComputeJumpConsistentHash(ulong key, int numBuckets)
+    {
+        if (numBuckets < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(numBuckets), "NumBuckets must be >= 1.");
+        }
+
+        long b = -1;
+        long j = 0;
+        unchecked
+        {
+            while (j < numBuckets)
+            {
+                b = j;
+                key = key * 2_862_933_555_777_941_757UL + 1UL;
+                j = (long)((b + 1) * (2_147_483_648.0 / ((double)((key >> 33) + 1UL))));
+            }
+        }
+        return (int)b;
+    }
+
+    public static double ComputeGiniSkewCoefficient(IReadOnlyList<double> values)
+    {
+        int n = values.Count;
+        if (n <= 1)
+        {
+            return 0.0;
+        }
+
+        double[] sorted = new double[n];
+        double total = 0.0;
+        for (int i = 0; i < n; i++)
+        {
+            double v = Math.Max(0.0, values[i]);
+            sorted[i] = v;
+            total += v;
+        }
+
+        if (total <= 0.0)
+        {
+            return 0.0;
+        }
+
+        Array.Sort(sorted);
+        double weightedSum = 0.0;
+        for (int i = 0; i < n; i++)
+        {
+            weightedSum += (2 * (i + 1) - n - 1) * sorted[i];
+        }
+
+        double gini = Math.Clamp(weightedSum / (n * total), 0.0, 1.0);
+        return Math.Round(gini, 4, MidpointRounding.AwayFromZero);
+    }
+
+    public static MigrationComparisonResult CompareMigrationRatios(MigrationComparisonRequest request)
+    {
+        if (request.ShardsBefore is < MinShards or > MaxShards)
+        {
+            throw new ArgumentOutOfRangeException(nameof(request.ShardsBefore), "ShardsBefore must be between 4 and 16.");
+        }
+        if (request.ShardsAfter is < MinShards or > MaxShards)
+        {
+            throw new ArgumentOutOfRangeException(nameof(request.ShardsAfter), "ShardsAfter must be between 4 and 16.");
+        }
+        if (request.VnodesPerShard is < MinVnodes or > MaxVnodes)
+        {
+            throw new ArgumentOutOfRangeException(nameof(request.VnodesPerShard), "VnodesPerShard must be between 16 and 512.");
+        }
+        if (request.SampleKeyCount is < 64 or > 50_000)
+        {
+            throw new ArgumentOutOfRangeException(nameof(request.SampleKeyCount), "SampleKeyCount must be between 64 and 50,000.");
+        }
+
+        HashRingAlgorithm algorithm = ParseAlgorithm(request.HashAlgorithm);
+        var ringBefore = new ConsistentHashRing(BuildShardIds(request.ShardsBefore), request.VnodesPerShard, algorithm);
+        var ringAfter = new ConsistentHashRing(BuildShardIds(request.ShardsAfter), request.VnodesPerShard, algorithm);
+
+        int modMoved = 0;
+        int ringMoved = 0;
+        int jumpMoved = 0;
+
+        for (int i = 0; i < request.SampleKeyCount; i++)
+        {
+            string key = $"tenant-mig-{i:D5}";
+            uint h32 = HashKeyToUint32(key, algorithm);
+            if ((int)(h32 % (uint)request.ShardsBefore) != (int)(h32 % (uint)request.ShardsAfter))
+            {
+                modMoved++;
+            }
+
+            if (!string.Equals(ringBefore.ResolveKey(key).ShardId, ringAfter.ResolveKey(key).ShardId, StringComparison.Ordinal))
+            {
+                ringMoved++;
+            }
+
+            ulong h64 = ComputeSha256Uint64(key);
+            if (ComputeJumpConsistentHash(h64, request.ShardsBefore) != ComputeJumpConsistentHash(h64, request.ShardsAfter))
+            {
+                jumpMoved++;
+            }
+        }
+
+        double denom = request.SampleKeyCount;
+        double optimalPct = Math.Round((Math.Abs(request.ShardsAfter - request.ShardsBefore) / (double)Math.Max(request.ShardsBefore, request.ShardsAfter)) * 100.0, 2);
+
+        return new MigrationComparisonResult(
+            ShardsBefore: request.ShardsBefore,
+            ShardsAfter: request.ShardsAfter,
+            VnodesPerShard: request.VnodesPerShard,
+            HashAlgorithm: algorithm == HashRingAlgorithm.Sha256 ? "SHA256" : "FNV1A",
+            SampleKeyCount: request.SampleKeyCount,
+            ModuloMovedKeys: modMoved,
+            ModuloMovedPct: Math.Round((modMoved / denom) * 100.0, 2),
+            ConsistentRingMovedKeys: ringMoved,
+            ConsistentRingMovedPct: Math.Round((ringMoved / denom) * 100.0, 2),
+            JumpHashMovedKeys: jumpMoved,
+            JumpHashMovedPct: Math.Round((jumpMoved / denom) * 100.0, 2),
+            TheoreticalOptimalMovedPct: optimalPct);
+    }
+
     public KeyPlacementResult ResolveKey(string key)
     {
         if (string.IsNullOrEmpty(key))
@@ -191,7 +330,7 @@ public sealed class ConsistentHashRing
         var result = new Dictionary<string, double>(_shards.Count, StringComparer.Ordinal);
         foreach (var kv in arcTotals)
         {
-            result[kv.Key] = Math.Round((kv.Value / RingSpace) * 100.0, 2);
+            result[kv.Key] = Math.Round((kv.Value / RingSpace) * 100.0, 2, MidpointRounding.AwayFromZero);
         }
         return result;
     }
@@ -210,7 +349,7 @@ public sealed class ConsistentHashRing
             sumAbsDev += Math.Abs(loadSharePercentages[i] - ideal);
         }
 
-        return Math.Round(0.5 * sumAbsDev, 2);
+        return Math.Round(0.5 * sumAbsDev, 2, MidpointRounding.AwayFromZero);
     }
 
     public static int CountMovedKeys(

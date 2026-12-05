@@ -1,5 +1,6 @@
 import {
   buildShardIds,
+  computeGiniSkewCoefficient,
   computeHooverSkewPct,
   ConsistentHashRing,
   MAX_SHARDS,
@@ -108,6 +109,7 @@ export function simulateRebalance(
   }
 
   const skewBeforePct = computeHooverSkewPct(beforeLoads);
+  const giniSkewBefore = computeGiniSkewCoefficient(beforeLoads);
   const hotShardLoadBeforePct =
     shardsBefore.find((s) => s.shardId === hotShardId)?.loadSharePct ?? 0;
 
@@ -165,6 +167,7 @@ export function simulateRebalance(
   }
 
   const skewAfterPct = computeHooverSkewPct(afterLoads);
+  const giniSkewAfter = computeGiniSkewCoefficient(afterLoads);
   const skewReductionPct = roundTo(Math.max(0, skewBeforePct - skewAfterPct), 2);
   const hotShardLoadAfterPct =
     shardsAfter.find((s) => s.shardId === hotShardId)?.loadSharePct ?? 0;
@@ -253,6 +256,8 @@ export function simulateRebalance(
     shardsAfter,
     phases,
     samplePlacements,
+    giniSkewBefore,
+    giniSkewAfter,
   };
 }
 

@@ -1,0 +1,816 @@
+{
+  "schemaVersion": "wave11-hydra-pg-v1",
+  "hashAndRingPlacement": [
+    {
+      "key": "hydra-health-probe",
+      "sha256Uint32": 1968986974,
+      "sha256Uint64Hex": "755c5b5ee7064f23",
+      "fnv1a32": 2192105707,
+      "jump6": 5,
+      "jump8": 5,
+      "jump9": 5,
+      "ring6Sha": {
+        "key": "hydra-health-probe",
+        "keyHash": 1968986974,
+        "shardId": "shard-01",
+        "matchedVnodeToken": 1977415671,
+        "vnodeIndex": 89,
+        "ringAngleDeg": 165.0386
+      },
+      "ring8Sha": {
+        "key": "hydra-health-probe",
+        "keyHash": 1968986974,
+        "shardId": "shard-08",
+        "matchedVnodeToken": 1976891368,
+        "vnodeIndex": 105,
+        "ringAngleDeg": 165.0386
+      },
+      "ring8Fnv": {
+        "key": "hydra-health-probe",
+        "keyHash": 2192105707,
+        "shardId": "shard-01",
+        "matchedVnodeToken": 2196958023,
+        "vnodeIndex": 62,
+        "ringAngleDeg": 183.7402
+      }
+    },
+    {
+      "key": "tenant-enterprise-hot#b000",
+      "sha256Uint32": 1380446317,
+      "sha256Uint64Hex": "5247f06d033afd9f",
+      "fnv1a32": 3495201364,
+      "jump6": 2,
+      "jump8": 2,
+      "jump9": 2,
+      "ring6Sha": {
+        "key": "tenant-enterprise-hot#b000",
+        "keyHash": 1380446317,
+        "shardId": "shard-05",
+        "matchedVnodeToken": 1389652216,
+        "vnodeIndex": 88,
+        "ringAngleDeg": 115.7077
+      },
+      "ring8Sha": {
+        "key": "tenant-enterprise-hot#b000",
+        "keyHash": 1380446317,
+        "shardId": "shard-05",
+        "matchedVnodeToken": 1389652216,
+        "vnodeIndex": 88,
+        "ringAngleDeg": 115.7077
+      },
+      "ring8Fnv": {
+        "key": "tenant-enterprise-hot#b000",
+        "keyHash": 3495201364,
+        "shardId": "shard-07",
+        "matchedVnodeToken": 3502990213,
+        "vnodeIndex": 17,
+        "ringAngleDeg": 292.9644
+      }
+    },
+    {
+      "key": "tenant-enterprise-hot#b017",
+      "sha256Uint32": 3583965926,
+      "sha256Uint64Hex": "d59efae6b1857c87",
+      "fnv1a32": 3478570840,
+      "jump6": 5,
+      "jump8": 7,
+      "jump9": 7,
+      "ring6Sha": {
+        "key": "tenant-enterprise-hot#b017",
+        "keyHash": 3583965926,
+        "shardId": "shard-04",
+        "matchedVnodeToken": 3586898202,
+        "vnodeIndex": 102,
+        "ringAngleDeg": 300.4046
+      },
+      "ring8Sha": {
+        "key": "tenant-enterprise-hot#b017",
+        "keyHash": 3583965926,
+        "shardId": "shard-04",
+        "matchedVnodeToken": 3586898202,
+        "vnodeIndex": 102,
+        "ringAngleDeg": 300.4046
+      },
+      "ring8Fnv": {
+        "key": "tenant-enterprise-hot#b017",
+        "keyHash": 3478570840,
+        "shardId": "shard-07",
+        "matchedVnodeToken": 3486212594,
+        "vnodeIndex": 16,
+        "ringAngleDeg": 291.5704
+      }
+    },
+    {
+      "key": "tenant-fintech-apac-42",
+      "sha256Uint32": 1535890343,
+      "sha256Uint64Hex": "5b8bd3a716f0f971",
+      "fnv1a32": 1281733282,
+      "jump6": 2,
+      "jump8": 2,
+      "jump9": 2,
+      "ring6Sha": {
+        "key": "tenant-fintech-apac-42",
+        "keyHash": 1535890343,
+        "shardId": "shard-01",
+        "matchedVnodeToken": 1537163070,
+        "vnodeIndex": 75,
+        "ringAngleDeg": 128.7368
+      },
+      "ring8Sha": {
+        "key": "tenant-fintech-apac-42",
+        "keyHash": 1535890343,
+        "shardId": "shard-01",
+        "matchedVnodeToken": 1537163070,
+        "vnodeIndex": 75,
+        "ringAngleDeg": 128.7368
+      },
+      "ring8Fnv": {
+        "key": "tenant-fintech-apac-42",
+        "keyHash": 1281733282,
+        "shardId": "shard-07",
+        "matchedVnodeToken": 1288594768,
+        "vnodeIndex": 3,
+        "ringAngleDeg": 107.4336
+      }
+    },
+    {
+      "key": "tenant-retail-700-pos",
+      "sha256Uint32": 377017726,
+      "sha256Uint64Hex": "1678d57ec549f974",
+      "fnv1a32": 975783160,
+      "jump6": 2,
+      "jump8": 2,
+      "jump9": 2,
+      "ring6Sha": {
+        "key": "tenant-retail-700-pos",
+        "keyHash": 377017726,
+        "shardId": "shard-05",
+        "matchedVnodeToken": 379200724,
+        "vnodeIndex": 50,
+        "ringAngleDeg": 31.6013
+      },
+      "ring8Sha": {
+        "key": "tenant-retail-700-pos",
+        "keyHash": 377017726,
+        "shardId": "shard-05",
+        "matchedVnodeToken": 379200724,
+        "vnodeIndex": 50,
+        "ringAngleDeg": 31.6013
+      },
+      "ring8Fnv": {
+        "key": "tenant-retail-700-pos",
+        "keyHash": 975783160,
+        "shardId": "shard-04",
+        "matchedVnodeToken": 991275239,
+        "vnodeIndex": 72,
+        "ringAngleDeg": 81.7892
+      }
+    },
+    {
+      "key": "tenant-saas-eu-901",
+      "sha256Uint32": 110768398,
+      "sha256Uint64Hex": "069a310e8c81d301",
+      "fnv1a32": 2532379412,
+      "jump6": 4,
+      "jump8": 7,
+      "jump9": 7,
+      "ring6Sha": {
+        "key": "tenant-saas-eu-901",
+        "keyHash": 110768398,
+        "shardId": "shard-05",
+        "matchedVnodeToken": 116720739,
+        "vnodeIndex": 57,
+        "ringAngleDeg": 9.2845
+      },
+      "ring8Sha": {
+        "key": "tenant-saas-eu-901",
+        "keyHash": 110768398,
+        "shardId": "shard-05",
+        "matchedVnodeToken": 116720739,
+        "vnodeIndex": 57,
+        "ringAngleDeg": 9.2845
+      },
+      "ring8Fnv": {
+        "key": "tenant-saas-eu-901",
+        "keyHash": 2532379412,
+        "shardId": "shard-05",
+        "matchedVnodeToken": 2534054812,
+        "vnodeIndex": 126,
+        "ringAngleDeg": 212.2616
+      }
+    },
+    {
+      "key": "orders:2026:shard-probe-88",
+      "sha256Uint32": 3074323301,
+      "sha256Uint64Hex": "b73e736580646b85",
+      "fnv1a32": 3719739692,
+      "jump6": 0,
+      "jump8": 0,
+      "jump9": 0,
+      "ring6Sha": {
+        "key": "orders:2026:shard-probe-88",
+        "keyHash": 3074323301,
+        "shardId": "shard-01",
+        "matchedVnodeToken": 3076529295,
+        "vnodeIndex": 2,
+        "ringAngleDeg": 257.6868
+      },
+      "ring8Sha": {
+        "key": "orders:2026:shard-probe-88",
+        "keyHash": 3074323301,
+        "shardId": "shard-01",
+        "matchedVnodeToken": 3076529295,
+        "vnodeIndex": 2,
+        "ringAngleDeg": 257.6868
+      },
+      "ring8Fnv": {
+        "key": "orders:2026:shard-probe-88",
+        "keyHash": 3719739692,
+        "shardId": "shard-07",
+        "matchedVnodeToken": 3738715522,
+        "vnodeIndex": 49,
+        "ringAngleDeg": 311.785
+      }
+    }
+  ],
+  "giniAndHooverSkew": [
+    {
+      "label": "uniform_8",
+      "loads": [
+        12.5,
+        12.5,
+        12.5,
+        12.5,
+        12.5,
+        12.5,
+        12.5,
+        12.5
+      ],
+      "hooverSkewPct": 0,
+      "giniCoefficient": 0
+    },
+    {
+      "label": "hot_spike_6",
+      "loads": [
+        3,
+        3,
+        85,
+        3,
+        3,
+        3
+      ],
+      "hooverSkewPct": 68.33,
+      "giniCoefficient": 0.6833
+    },
+    {
+      "label": "mild_skew_8",
+      "loads": [
+        8,
+        9.5,
+        18,
+        11,
+        12.5,
+        14,
+        13,
+        14
+      ],
+      "hooverSkewPct": 9,
+      "giniCoefficient": 0.1275
+    },
+    {
+      "label": "dual_hot_6",
+      "loads": [
+        40,
+        5,
+        40,
+        5,
+        5,
+        5
+      ],
+      "hooverSkewPct": 46.67,
+      "giniCoefficient": 0.4667
+    }
+  ],
+  "migrationComparison": [
+    {
+      "request": {
+        "shardsBefore": 6,
+        "shardsAfter": 7,
+        "vnodesPerShard": 128,
+        "hashAlgorithm": "SHA256",
+        "sampleKeyCount": 2048
+      },
+      "expected": {
+        "shardsBefore": 6,
+        "shardsAfter": 7,
+        "vnodesPerShard": 128,
+        "hashAlgorithm": "SHA256",
+        "sampleKeyCount": 2048,
+        "moduloMovedKeys": 1772,
+        "moduloMovedPct": 86.52,
+        "consistentRingMovedKeys": 322,
+        "consistentRingMovedPct": 15.72,
+        "jumpHashMovedKeys": 313,
+        "jumpHashMovedPct": 15.28,
+        "theoreticalOptimalMovedPct": 14.29
+      }
+    },
+    {
+      "request": {
+        "shardsBefore": 6,
+        "shardsAfter": 8,
+        "vnodesPerShard": 128,
+        "hashAlgorithm": "SHA256",
+        "sampleKeyCount": 2048
+      },
+      "expected": {
+        "shardsBefore": 6,
+        "shardsAfter": 8,
+        "vnodesPerShard": 128,
+        "hashAlgorithm": "SHA256",
+        "sampleKeyCount": 2048,
+        "moduloMovedKeys": 1577,
+        "moduloMovedPct": 77,
+        "consistentRingMovedKeys": 537,
+        "consistentRingMovedPct": 26.22,
+        "jumpHashMovedKeys": 529,
+        "jumpHashMovedPct": 25.83,
+        "theoreticalOptimalMovedPct": 25
+      }
+    },
+    {
+      "request": {
+        "shardsBefore": 8,
+        "shardsAfter": 9,
+        "vnodesPerShard": 128,
+        "hashAlgorithm": "SHA256",
+        "sampleKeyCount": 2048
+      },
+      "expected": {
+        "shardsBefore": 8,
+        "shardsAfter": 9,
+        "vnodesPerShard": 128,
+        "hashAlgorithm": "SHA256",
+        "sampleKeyCount": 2048,
+        "moduloMovedKeys": 1847,
+        "moduloMovedPct": 90.19,
+        "consistentRingMovedKeys": 224,
+        "consistentRingMovedPct": 10.94,
+        "jumpHashMovedKeys": 216,
+        "jumpHashMovedPct": 10.55,
+        "theoreticalOptimalMovedPct": 11.11
+      }
+    },
+    {
+      "request": {
+        "shardsBefore": 8,
+        "shardsAfter": 7,
+        "vnodesPerShard": 128,
+        "hashAlgorithm": "SHA256",
+        "sampleKeyCount": 2048
+      },
+      "expected": {
+        "shardsBefore": 8,
+        "shardsAfter": 7,
+        "vnodesPerShard": 128,
+        "hashAlgorithm": "SHA256",
+        "sampleKeyCount": 2048,
+        "moduloMovedKeys": 1781,
+        "moduloMovedPct": 86.96,
+        "consistentRingMovedKeys": 248,
+        "consistentRingMovedPct": 12.11,
+        "jumpHashMovedKeys": 262,
+        "jumpHashMovedPct": 12.79,
+        "theoreticalOptimalMovedPct": 12.5
+      }
+    },
+    {
+      "request": {
+        "shardsBefore": 6,
+        "shardsAfter": 8,
+        "vnodesPerShard": 128,
+        "hashAlgorithm": "FNV1A",
+        "sampleKeyCount": 2048
+      },
+      "expected": {
+        "shardsBefore": 6,
+        "shardsAfter": 8,
+        "vnodesPerShard": 128,
+        "hashAlgorithm": "FNV1A",
+        "sampleKeyCount": 2048,
+        "moduloMovedKeys": 1543,
+        "moduloMovedPct": 75.34,
+        "consistentRingMovedKeys": 868,
+        "consistentRingMovedPct": 42.38,
+        "jumpHashMovedKeys": 529,
+        "jumpHashMovedPct": 25.83,
+        "theoreticalOptimalMovedPct": 25
+      }
+    }
+  ],
+  "rebalance": {
+    "defaultSha256": {
+      "initialShardCount": 6,
+      "finalShardCount": 8,
+      "totalVnodesBefore": 768,
+      "totalVnodesAfter": 1024,
+      "hotShardId": "shard-03",
+      "hotShardLoadBeforePct": 85.33,
+      "hotShardLoadAfterPct": 14.85,
+      "skewBeforePct": 68.66,
+      "skewAfterPct": 5.82,
+      "skewReductionPct": 62.84,
+      "giniSkewBefore": 0.6894,
+      "giniSkewAfter": 0.0752,
+      "exactKeysMoved": 74150,
+      "keysMovedPct": 74.15,
+      "migratedWalMb": 48.88,
+      "walLogicalReplicationLagMs": 35.82,
+      "cutoverLockMs": 10.1,
+      "downtimeMs": 0
+    },
+    "fnv1aHot85": {
+      "skewBeforePct": 74.01,
+      "skewAfterPct": 25.55,
+      "giniSkewBefore": 0.7484,
+      "giniSkewAfter": 0.3113,
+      "exactKeysMoved": 86148,
+      "cutoverLockMs": 10.1,
+      "downtimeMs": 0
+    }
+  },
+  "walReplication": [
+    {
+      "request": {
+        "commitMode": "off",
+        "standbyCount": 2,
+        "quorumSyncStandbys": 1,
+        "interAzRttMs": 1.8,
+        "walFsyncMs": 0.65,
+        "writeQps": 6500,
+        "avgWalRecordBytes": 384,
+        "walBandwidthMbps": 125,
+        "failoverDetectMs": 1500,
+        "simulatedHealthyStandbys": 2
+      },
+      "expected": {
+        "commitMode": "off",
+        "totalNodes": 3,
+        "standbyCount": 2,
+        "quorumSyncStandbys": 0,
+        "simulatedHealthyStandbys": 2,
+        "quorumAchievable": true,
+        "walGenMbps": 2.74,
+        "linkUtilizationPct": 2.19,
+        "commitOverheadMs": 0.05,
+        "walSenderLagMs": 18.96,
+        "p50WriteLatencyMs": 0.45,
+        "p99WriteLatencyMs": 0.73,
+        "rpoSeconds": 0.219,
+        "rpoLostTransactions": 1424,
+        "raftElectionMs": 66.4,
+        "walReplayRecoveryMs": 69.1,
+        "rtoMs": 1755.5,
+        "durabilityTier": "ASYNC_UNSAFE_LOCAL_BUFFER",
+        "postgresConfigSql": "ALTER SYSTEM SET synchronous_commit = 'off';\nALTER SYSTEM RESET synchronous_standby_names;\nSELECT pg_reload_conf();"
+      }
+    },
+    {
+      "request": {
+        "commitMode": "local",
+        "standbyCount": 2,
+        "quorumSyncStandbys": 1,
+        "interAzRttMs": 1.8,
+        "walFsyncMs": 0.65,
+        "writeQps": 6500,
+        "avgWalRecordBytes": 384,
+        "walBandwidthMbps": 125,
+        "failoverDetectMs": 1500,
+        "simulatedHealthyStandbys": 2
+      },
+      "expected": {
+        "commitMode": "local",
+        "totalNodes": 3,
+        "standbyCount": 2,
+        "quorumSyncStandbys": 0,
+        "simulatedHealthyStandbys": 2,
+        "quorumAchievable": true,
+        "walGenMbps": 2.74,
+        "linkUtilizationPct": 2.19,
+        "commitOverheadMs": 0,
+        "walSenderLagMs": 9.63,
+        "p50WriteLatencyMs": 1,
+        "p99WriteLatencyMs": 1.79,
+        "rpoSeconds": 0.0216,
+        "rpoLostTransactions": 140,
+        "raftElectionMs": 66.4,
+        "walReplayRecoveryMs": 52.3,
+        "rtoMs": 1738.7,
+        "durabilityTier": "ASYNC_LOCAL_DURABLE",
+        "postgresConfigSql": "ALTER SYSTEM SET synchronous_commit = 'local';\nALTER SYSTEM RESET synchronous_standby_names;\nSELECT pg_reload_conf();"
+      }
+    },
+    {
+      "request": {
+        "commitMode": "remote_write",
+        "standbyCount": 2,
+        "quorumSyncStandbys": 1,
+        "interAzRttMs": 1.8,
+        "walFsyncMs": 0.65,
+        "writeQps": 6500,
+        "avgWalRecordBytes": 384,
+        "walBandwidthMbps": 125,
+        "failoverDetectMs": 1500,
+        "simulatedHealthyStandbys": 2
+      },
+      "expected": {
+        "commitMode": "remote_write",
+        "totalNodes": 3,
+        "standbyCount": 2,
+        "quorumSyncStandbys": 1,
+        "simulatedHealthyStandbys": 2,
+        "quorumAchievable": true,
+        "walGenMbps": 2.74,
+        "linkUtilizationPct": 2.19,
+        "commitOverheadMs": 2,
+        "walSenderLagMs": 2.32,
+        "p50WriteLatencyMs": 3,
+        "p99WriteLatencyMs": 6.34,
+        "rpoSeconds": 0,
+        "rpoLostTransactions": 0,
+        "raftElectionMs": 66.4,
+        "walReplayRecoveryMs": 39.2,
+        "rtoMs": 1725.6,
+        "durabilityTier": "SYNC_REMOTE_OS_CACHE",
+        "postgresConfigSql": "ALTER SYSTEM SET synchronous_commit = 'remote_write';\nALTER SYSTEM SET synchronous_standby_names = 'ANY 1 (pg_sb_01, pg_sb_02)';\nSELECT pg_reload_conf();"
+      }
+    },
+    {
+      "request": {
+        "commitMode": "on",
+        "standbyCount": 2,
+        "quorumSyncStandbys": 1,
+        "interAzRttMs": 1.8,
+        "walFsyncMs": 0.65,
+        "writeQps": 6500,
+        "avgWalRecordBytes": 384,
+        "walBandwidthMbps": 125,
+        "failoverDetectMs": 1500,
+        "simulatedHealthyStandbys": 2
+      },
+      "expected": {
+        "commitMode": "on",
+        "totalNodes": 3,
+        "standbyCount": 2,
+        "quorumSyncStandbys": 1,
+        "simulatedHealthyStandbys": 2,
+        "quorumAchievable": true,
+        "walGenMbps": 2.74,
+        "linkUtilizationPct": 2.19,
+        "commitOverheadMs": 2.48,
+        "walSenderLagMs": 1.17,
+        "p50WriteLatencyMs": 3.48,
+        "p99WriteLatencyMs": 8.21,
+        "rpoSeconds": 0,
+        "rpoLostTransactions": 0,
+        "raftElectionMs": 66.4,
+        "walReplayRecoveryMs": 37.1,
+        "rtoMs": 1723.5,
+        "durabilityTier": "SYNC_RAFT_QUORUM_ZERO_RPO",
+        "postgresConfigSql": "ALTER SYSTEM SET synchronous_commit = 'on';\nALTER SYSTEM SET synchronous_standby_names = 'ANY 1 (pg_sb_01, pg_sb_02)';\nSELECT pg_reload_conf();"
+      }
+    },
+    {
+      "request": {
+        "commitMode": "remote_apply",
+        "standbyCount": 2,
+        "quorumSyncStandbys": 1,
+        "interAzRttMs": 1.8,
+        "walFsyncMs": 0.65,
+        "writeQps": 6500,
+        "avgWalRecordBytes": 384,
+        "walBandwidthMbps": 125,
+        "failoverDetectMs": 1500,
+        "simulatedHealthyStandbys": 2
+      },
+      "expected": {
+        "commitMode": "remote_apply",
+        "totalNodes": 3,
+        "standbyCount": 2,
+        "quorumSyncStandbys": 1,
+        "simulatedHealthyStandbys": 2,
+        "quorumAchievable": true,
+        "walGenMbps": 2.74,
+        "linkUtilizationPct": 2.19,
+        "commitOverheadMs": 3.56,
+        "walSenderLagMs": 1.36,
+        "p50WriteLatencyMs": 4.56,
+        "p99WriteLatencyMs": 12.12,
+        "rpoSeconds": 0,
+        "rpoLostTransactions": 0,
+        "raftElectionMs": 66.4,
+        "walReplayRecoveryMs": 15,
+        "rtoMs": 1701.4,
+        "durabilityTier": "SYNC_STRICT_LINEARIZABLE_APPLY",
+        "postgresConfigSql": "ALTER SYSTEM SET synchronous_commit = 'remote_apply';\nALTER SYSTEM SET synchronous_standby_names = 'ANY 1 (pg_sb_01, pg_sb_02)';\nSELECT pg_reload_conf();"
+      }
+    },
+    {
+      "request": {
+        "commitMode": "on",
+        "standbyCount": 2,
+        "quorumSyncStandbys": 2,
+        "interAzRttMs": 3.5,
+        "walFsyncMs": 0.8,
+        "writeQps": 8000,
+        "avgWalRecordBytes": 512,
+        "walBandwidthMbps": 125,
+        "failoverDetectMs": 2000,
+        "simulatedHealthyStandbys": 1
+      },
+      "expected": {
+        "commitMode": "on",
+        "totalNodes": 3,
+        "standbyCount": 2,
+        "quorumSyncStandbys": 2,
+        "simulatedHealthyStandbys": 1,
+        "quorumAchievable": false,
+        "walGenMbps": 4.49,
+        "linkUtilizationPct": 3.59,
+        "commitOverheadMs": 4.34,
+        "walSenderLagMs": 2.09,
+        "p50WriteLatencyMs": 5.49,
+        "p99WriteLatencyMs": 262.96,
+        "rpoSeconds": 0.0171,
+        "rpoLostTransactions": 137,
+        "raftElectionMs": 71.5,
+        "walReplayRecoveryMs": 38.8,
+        "rtoMs": 2230.3,
+        "durabilityTier": "SYNC_RAFT_QUORUM_ZERO_RPO",
+        "postgresConfigSql": "ALTER SYSTEM SET synchronous_commit = 'on';\nALTER SYSTEM SET synchronous_standby_names = 'ANY 2 (pg_sb_01, pg_sb_02)';\nSELECT pg_reload_conf();"
+      }
+    }
+  ],
+  "twoPhaseCommit": [
+    {
+      "request": {
+        "participatingShards": 1,
+        "arrivalTps": 1800,
+        "localExecMs": 1.6,
+        "networkRttMs": 1.4,
+        "walFsyncMs": 0.65,
+        "hotKeySkewPct": 25,
+        "coordinatorCrashSimulated": false,
+        "maxPreparedTransactions": 256
+      },
+      "expected": {
+        "participatingShards": 1,
+        "arrivalTps": 1800,
+        "preparePhaseMs": 0,
+        "commitPhaseMs": 2.25,
+        "total2PcLatencyMs": 2.25,
+        "lockHoldWindowMs": 2.25,
+        "concurrentInFlightTx": 4.05,
+        "lockContentionProbabilityPct": 0.44,
+        "deadlockAbortRatePct": 0,
+        "effectiveCommittedTps": 1800,
+        "inDoubtPreparedXactsOnCrash": 0,
+        "preparedSlotUtilizationPct": 0,
+        "riskLevel": "SINGLE_SHARD_BYPASS",
+        "recommendedAction": "Single-shard co-located transaction bypasses PREPARE TRANSACTION completely (zero 2PC lock penalty)."
+      }
+    },
+    {
+      "request": {
+        "participatingShards": 4,
+        "arrivalTps": 1800,
+        "localExecMs": 1.6,
+        "networkRttMs": 1.4,
+        "walFsyncMs": 0.65,
+        "hotKeySkewPct": 25,
+        "coordinatorCrashSimulated": false,
+        "maxPreparedTransactions": 256
+      },
+      "expected": {
+        "participatingShards": 4,
+        "arrivalTps": 1800,
+        "preparePhaseMs": 5.32,
+        "commitPhaseMs": 2.38,
+        "total2PcLatencyMs": 7.7,
+        "lockHoldWindowMs": 7.34,
+        "concurrentInFlightTx": 13.21,
+        "lockContentionProbabilityPct": 5.62,
+        "deadlockAbortRatePct": 0.08,
+        "effectiveCommittedTps": 1799,
+        "inDoubtPreparedXactsOnCrash": 0,
+        "preparedSlotUtilizationPct": 5.16,
+        "riskLevel": "LOW_CONTENTION",
+        "recommendedAction": "2PC across 4 shards holds tuple locks for 7.3 ms (5.2% max_prepared_transactions utilization)."
+      }
+    },
+    {
+      "request": {
+        "participatingShards": 8,
+        "arrivalTps": 4500,
+        "localExecMs": 2,
+        "networkRttMs": 2.2,
+        "walFsyncMs": 0.75,
+        "hotKeySkewPct": 60,
+        "coordinatorCrashSimulated": false,
+        "maxPreparedTransactions": 256
+      },
+      "expected": {
+        "participatingShards": 8,
+        "arrivalTps": 4500,
+        "preparePhaseMs": 7.78,
+        "commitPhaseMs": 3.66,
+        "total2PcLatencyMs": 11.44,
+        "lockHoldWindowMs": 10.89,
+        "concurrentInFlightTx": 49.01,
+        "lockContentionProbabilityPct": 50.15,
+        "deadlockAbortRatePct": 14.96,
+        "effectiveCommittedTps": 3827,
+        "inDoubtPreparedXactsOnCrash": 0,
+        "preparedSlotUtilizationPct": 19.14,
+        "riskLevel": "CRITICAL_CONTENTION",
+        "recommendedAction": "Severe 2PC lock amplification across 8 shards (50.1% contention). Co-locate tenant keys onto 1 shard or convert to transactional outbox / saga."
+      }
+    },
+    {
+      "request": {
+        "participatingShards": 6,
+        "arrivalTps": 3000,
+        "localExecMs": 1.8,
+        "networkRttMs": 1.6,
+        "walFsyncMs": 0.65,
+        "hotKeySkewPct": 40,
+        "coordinatorCrashSimulated": true,
+        "maxPreparedTransactions": 256
+      },
+      "expected": {
+        "participatingShards": 6,
+        "arrivalTps": 3000,
+        "preparePhaseMs": 6.17,
+        "commitPhaseMs": 2.72,
+        "total2PcLatencyMs": 8.89,
+        "lockHoldWindowMs": 8.48,
+        "concurrentInFlightTx": 25.44,
+        "lockContentionProbabilityPct": 18.12,
+        "deadlockAbortRatePct": 1.4,
+        "effectiveCommittedTps": 2958,
+        "inDoubtPreparedXactsOnCrash": 19,
+        "preparedSlotUtilizationPct": 9.94,
+        "riskLevel": "CRITICAL_CONTENTION",
+        "recommendedAction": "Coordinator crash leaves 19 in-doubt pg_prepared_xacts holding exclusive row locks until Raft recovery runs COMMIT/ROLLBACK PREPARED."
+      }
+    }
+  ],
+  "mvccVacuum": {
+    "defaultConfig": {
+      "hotUpdateRatioPct": 4,
+      "autovacuumTriggerTuples": 2400050,
+      "peakDeadTupleBloatPct": 89.32,
+      "finalDeadTupleBloatPct": 89.32,
+      "liveHeapSizeMb": 2929.69,
+      "peakTotalHeapSizeMb": 27440.77,
+      "ioAmplificationFactor": 4.04,
+      "vacuumCyclesCompleted": 48,
+      "vacuumLagging": true,
+      "xidRiskLevel": "ADVISORY",
+      "hoursUntilAntiWraparoundFreeze": 1.14
+    },
+    "optimalHotTuning": {
+      "hotUpdateRatioPct": 92,
+      "peakDeadTupleBloatPct": 2.91,
+      "ioAmplificationFactor": 1.14,
+      "vacuumLagging": false,
+      "xidRiskLevel": "SAFE"
+    },
+    "wraparoundEmergency": {
+      "peakDeadTupleBloatPct": 98.42,
+      "xidRiskLevel": "WRAPAROUND_EMERGENCY",
+      "hoursUntilAntiWraparoundFreeze": 0,
+      "hoursUntilEmergencyShutdown": 2.83
+    }
+  },
+  "sqlPlanner": {
+    "colocatedSingleShard": {
+      "strategy": "CO_LOCATED_SINGLE_SHARD",
+      "isCoLocated": true,
+      "shardsTouched": 1,
+      "meshConnections": 1,
+      "totalLatencyMs": 1.8,
+      "coLocatedBaselineMs": 1.8,
+      "scatterGatherBaselineMs": 43.98,
+      "speedupVsScatterGather": 24.43
+    },
+    "scatterGatherBroadcast": {
+      "strategy": "SCATTER_GATHER_BROADCAST",
+      "isCoLocated": false,
+      "shardsTouched": 8,
+      "meshConnections": 56,
+      "totalLatencyMs": 43.98,
+      "networkShuffleKb": 4500
+    }
+  }
+}

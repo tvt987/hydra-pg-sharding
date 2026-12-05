@@ -56,6 +56,7 @@ public static class HotTenantRebalancer
         }
 
         double skewBefore = ConsistentHashRing.ComputeHooverSkewPct(beforeLoads);
+        double giniBefore = ConsistentHashRing.ComputeGiniSkewCoefficient(beforeLoads);
         double hotLoadBefore = beforeSnapshots.First(s => s.ShardId == hotShardId).LoadSharePct;
 
         // Deterministic split-shard & salted hot-tenant fanout across ringAfter:
@@ -100,10 +101,10 @@ public static class HotTenantRebalancer
         foreach (string shardId in afterIds)
         {
             double ringShare = ownAfter[shardId] / 100.0;
-            long baseOnShard = (long)Math.Round(baseTenantKeys * ringShare);
-            long hotOnShard = (long)Math.Round(hotTenantKeys * (hotBucketCountPerShard[shardId] / (double)buckets));
+            long baseOnShard = (long)Math.Round(baseTenantKeys * ringShare, MidpointRounding.AwayFromZero);
+            long hotOnShard = (long)Math.Round(hotTenantKeys * (hotBucketCountPerShard[shardId] / (double)buckets), MidpointRounding.AwayFromZero);
             long keysOnShard = baseOnShard + hotOnShard;
-            double loadSharePct = Math.Round((keysOnShard / (double)request.TotalLogicalKeys) * 100.0, 2);
+            double loadSharePct = Math.Round((keysOnShard / (double)request.TotalLogicalKeys) * 100.0, 2, MidpointRounding.AwayFromZero);
             bool isSplitTarget = !beforeSet.Contains(shardId);
             double bloatPct = Math.Round(3.4 + (loadSharePct / 100.0) * 14.0, 1);
 
@@ -120,6 +121,7 @@ public static class HotTenantRebalancer
         }
 
         double skewAfter = ConsistentHashRing.ComputeHooverSkewPct(afterLoads);
+        double giniAfter = ConsistentHashRing.ComputeGiniSkewCoefficient(afterLoads);
         double skewReduction = Math.Round(Math.Max(0.0, skewBefore - skewAfter), 2);
         double hotLoadAfter = afterSnapshots.First(s => s.ShardId == hotShardId).LoadSharePct;
 
@@ -179,7 +181,9 @@ public static class HotTenantRebalancer
             ShardsBefore: beforeSnapshots,
             ShardsAfter: afterSnapshots,
             Phases: phases,
-            SamplePlacements: samplePlacements);
+            SamplePlacements: samplePlacements,
+            GiniSkewBefore: giniBefore,
+            GiniSkewAfter: giniAfter);
     }
 
     private static void ValidateRequest(RebalanceRequest request)

@@ -105,6 +105,54 @@ app.MapPost("/api/v1/cluster/export-ddl", (DdlExportRequest request) =>
     }
 });
 
+app.MapPost("/api/v1/shards/compare-migration", (MigrationComparisonRequest request) =>
+{
+    try
+    {
+        MigrationComparisonResult result = ConsistentHashRing.CompareMigrationRatios(request);
+        return Results.Ok(result);
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.Problem(
+            title: "Invalid migration comparison parameters",
+            detail: ex.Message,
+            statusCode: StatusCodes.Status400BadRequest);
+    }
+});
+
+app.MapPost("/api/v1/wal/simulate-replication", (WalReplicationRequest request) =>
+{
+    try
+    {
+        WalReplicationResult result = WalReplicationEngine.Simulate(request);
+        return Results.Ok(result);
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.Problem(
+            title: "Invalid WAL replication parameters",
+            detail: ex.Message,
+            statusCode: StatusCodes.Status400BadRequest);
+    }
+});
+
+app.MapPost("/api/v1/transactions/simulate-2pc", (TwoPhaseCommitRequest request) =>
+{
+    try
+    {
+        TwoPhaseCommitResult result = TwoPhaseCommitEngine.Simulate(request);
+        return Results.Ok(result);
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.Problem(
+            title: "Invalid 2PC simulation parameters",
+            detail: ex.Message,
+            statusCode: StatusCodes.Status400BadRequest);
+    }
+});
+
 app.Run();
 
 public partial class Program;

@@ -1,4 +1,10 @@
-import type { HashRingAlgorithm, KeyPlacementResult, RingVnode } from "./types";
+import type {
+  HashRingAlgorithm,
+  KeyPlacementResult,
+  MigrationComparisonRequest,
+  MigrationComparisonResult,
+  RingVnode,
+} from "./types";
 
 export const MIN_SHARDS = 4;
 export const MAX_SHARDS = 16;
@@ -38,7 +44,7 @@ function rotr(value: number, bits: number): number {
   return (value >>> bits) | (value << (32 - bits));
 }
 
-export function computeSha256Uint32(input: string): number {
+function computeSha256Words(input: string): readonly [number, number] {
   const bytes = textEncoder.encode(input);
   const bitLen = bytes.length * 8;
   const paddedLen = Math.ceil((bytes.length + 9) / 64) * 64;
@@ -110,7 +116,38 @@ export function computeSha256Uint32(input: string): number {
     h7 = (h7 + h) >>> 0;
   }
 
-  return h0 >>> 0;
+  return [h0 >>> 0, h1 >>> 0];
+}
+
+export function computeSha256Uint32(input: string): number {
+  return computeSha256Words(input)[0];
+}
+
+export function computeSha256Uint64(input: string): bigint {
+  const [hi, lo] = computeSha256Words(input);
+  return (BigInt(hi) << 32n) | BigInt(lo);
+}
+
+const UINT64_MASK = 0xffffffffffffffffn;
+const JUMP_HASH_MULT = 2862933555777941757n;
+
+/**
+ * Lamping & Veach (2014) Jump Consistent Hash: O(ln N) zero-memory minimal key relocation.
+ */
+export function computeJumpConsistentHash(key64: bigint, numBuckets: number): number {
+  if (numBuckets < 1) {
+    throw new RangeError("NumBuckets must be >= 1.");
+  }
+  let key = key64 & UINT64_MASK;
+  let b = -1;
+  let j = 0;
+  while (j < numBuckets) {
+    b = j;
+    key = (key * JUMP_HASH_MULT + 1n) & UINT64_MASK;
+    const denom = Number((key >> 33n) + 1n);
+    j = Math.floor((b + 1) * (2_147_483_648.0 / denom));
+  }
+  return b;
 }
 
 export function hashKeyToUint32(key: string, algorithm: HashRingAlgorithm): number {
@@ -136,6 +173,28 @@ export function computeHooverSkewPct(loadSharePercentages: number[]): number {
     sumAbsDev += Math.abs(loadSharePercentages[i] - ideal);
   }
   return roundTo(0.5 * sumAbsDev, 2);
+}
+
+export function computeGiniSkewCoefficient(values: number[]): number {
+  const n = values.length;
+  if (n <= 1) return 0;
+
+  const sorted: number[] = new Array(n);
+  let total = 0;
+  for (let i = 0; i < n; i++) {
+    const v = Math.max(0, values[i]);
+    sorted[i] = v;
+    total += v;
+  }
+  if (total <= 0) return 0;
+
+  sorted.sort((a, b) => a - b);
+  let weightedSum = 0;
+  for (let i = 0; i < n; i++) {
+    weightedSum += (2 * (i + 1) - n - 1) * sorted[i];
+  }
+  const gini = Math.min(1, Math.max(0, weightedSum / (n * total)));
+  return roundTo(gini, 4);
 }
 
 export class ConsistentHashRing {
@@ -252,4 +311,88 @@ export class ConsistentHashRing {
     }
     return moved;
   }
+}
+
+export const DEFAULT_MIGRATION_COMPARISON_REQUEST: MigrationComparisonRequest = {
+  shardsBefore: 6,
+  shardsAfter: 8,
+  vnodesPerShard: 128,
+  hashAlgorithm: "SHA256",
+  sampleKeyCount: 2048,
+};
+
+export function compareMigrationRatios(
+  partial: Partial<MigrationComparisonRequest> = {}
+): MigrationComparisonResult {
+  const req: MigrationComparisonRequest = {
+    ...DEFAULT_MIGRATION_COMPARISON_REQUEST,
+    ...partial,
+  };
+  if (req.shardsBefore < MIN_SHARDS || req.shardsBefore > MAX_SHARDS) {
+    throw new RangeError("ShardsBefore must be between 4 and 16.");
+  }
+  if (req.shardsAfter < MIN_SHARDS || req.shardsAfter > MAX_SHARDS) {
+    throw new RangeError("ShardsAfter must be between 4 and 16.");
+  }
+  if (req.vnodesPerShard < MIN_VNODES || req.vnodesPerShard > MAX_VNODES) {
+    throw new RangeError("VnodesPerShard must be between 16 and 512.");
+  }
+  if (req.sampleKeyCount < 64 || req.sampleKeyCount > 50_000) {
+    throw new RangeError("SampleKeyCount must be between 64 and 50,000.");
+  }
+
+  const ringBefore = new ConsistentHashRing(
+    buildShardIds(req.shardsBefore),
+    req.vnodesPerShard,
+    req.hashAlgorithm
+  );
+  const ringAfter = new ConsistentHashRing(
+    buildShardIds(req.shardsAfter),
+    req.vnodesPerShard,
+    req.hashAlgorithm
+  );
+
+  let moduloMovedKeys = 0;
+  let consistentRingMovedKeys = 0;
+  let jumpHashMovedKeys = 0;
+
+  for (let i = 0; i < req.sampleKeyCount; i++) {
+    const key = `tenant-mig-${String(i).padStart(5, "0")}`;
+    const h32 = hashKeyToUint32(key, req.hashAlgorithm);
+    if (h32 % req.shardsBefore !== h32 % req.shardsAfter) {
+      moduloMovedKeys++;
+    }
+    if (ringBefore.resolveKey(key).shardId !== ringAfter.resolveKey(key).shardId) {
+      consistentRingMovedKeys++;
+    }
+    const h64 = computeSha256Uint64(key);
+    if (
+      computeJumpConsistentHash(h64, req.shardsBefore) !==
+      computeJumpConsistentHash(h64, req.shardsAfter)
+    ) {
+      jumpHashMovedKeys++;
+    }
+  }
+
+  const denom = req.sampleKeyCount;
+  const theoreticalOptimalMovedPct = roundTo(
+    (Math.abs(req.shardsAfter - req.shardsBefore) / Math.max(req.shardsBefore, req.shardsAfter)) *
+      100,
+    2
+  );
+
+  return {
+    shardsBefore: req.shardsBefore,
+    shardsAfter: req.shardsAfter,
+    vnodesPerShard: req.vnodesPerShard,
+    hashAlgorithm: req.hashAlgorithm,
+    sampleKeyCount: req.sampleKeyCount,
+    moduloMovedKeys,
+    moduloMovedPct: roundTo((moduloMovedKeys / denom) * 100, 2),
+    consistentRingMovedKeys,
+    consistentRingMovedPct: roundTo((consistentRingMovedKeys / denom) * 100, 2),
+    jumpHashMovedKeys,
+    jumpHashMovedPct: roundTo((jumpHashMovedKeys / denom) * 100, 2),
+    theoreticalOptimalMovedPct,
+  };
 }

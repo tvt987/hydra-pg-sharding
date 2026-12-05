@@ -72,6 +72,102 @@ export interface RebalanceResult {
   shardsAfter: ShardLoadSnapshot[];
   phases: RebalancePhase[];
   samplePlacements: KeyPlacementResult[];
+  giniSkewBefore: number;
+  giniSkewAfter: number;
+}
+
+export interface MigrationComparisonRequest {
+  shardsBefore: number;
+  shardsAfter: number;
+  vnodesPerShard: number;
+  hashAlgorithm: HashRingAlgorithm;
+  sampleKeyCount: number;
+}
+
+export interface MigrationComparisonResult {
+  shardsBefore: number;
+  shardsAfter: number;
+  vnodesPerShard: number;
+  hashAlgorithm: HashRingAlgorithm;
+  sampleKeyCount: number;
+  moduloMovedKeys: number;
+  moduloMovedPct: number;
+  consistentRingMovedKeys: number;
+  consistentRingMovedPct: number;
+  jumpHashMovedKeys: number;
+  jumpHashMovedPct: number;
+  theoreticalOptimalMovedPct: number;
+}
+
+export type WalCommitMode = "off" | "local" | "remote_write" | "on" | "remote_apply";
+
+export interface WalReplicationRequest {
+  commitMode: WalCommitMode;
+  standbyCount: number;
+  quorumSyncStandbys: number;
+  interAzRttMs: number;
+  walFsyncMs: number;
+  writeQps: number;
+  avgWalRecordBytes: number;
+  walBandwidthMbps: number;
+  failoverDetectMs: number;
+  simulatedHealthyStandbys: number;
+}
+
+export interface WalReplicationResult {
+  commitMode: WalCommitMode;
+  totalNodes: number;
+  standbyCount: number;
+  quorumSyncStandbys: number;
+  simulatedHealthyStandbys: number;
+  quorumAchievable: boolean;
+  walGenMbps: number;
+  linkUtilizationPct: number;
+  commitOverheadMs: number;
+  walSenderLagMs: number;
+  p50WriteLatencyMs: number;
+  p99WriteLatencyMs: number;
+  rpoSeconds: number;
+  rpoLostTransactions: number;
+  raftElectionMs: number;
+  walReplayRecoveryMs: number;
+  rtoMs: number;
+  durabilityTier: string;
+  postgresConfigSql: string;
+}
+
+export interface TwoPhaseCommitRequest {
+  participatingShards: number;
+  arrivalTps: number;
+  localExecMs: number;
+  networkRttMs: number;
+  walFsyncMs: number;
+  hotKeySkewPct: number;
+  coordinatorCrashSimulated: boolean;
+  maxPreparedTransactions: number;
+}
+
+export type TwoPhaseCommitRiskLevel =
+  | "SINGLE_SHARD_BYPASS"
+  | "LOW_CONTENTION"
+  | "ELEVATED_LOCK_WAIT"
+  | "CRITICAL_CONTENTION";
+
+export interface TwoPhaseCommitResult {
+  participatingShards: number;
+  arrivalTps: number;
+  preparePhaseMs: number;
+  commitPhaseMs: number;
+  total2PcLatencyMs: number;
+  lockHoldWindowMs: number;
+  concurrentInFlightTx: number;
+  lockContentionProbabilityPct: number;
+  deadlockAbortRatePct: number;
+  effectiveCommittedTps: number;
+  inDoubtPreparedXactsOnCrash: number;
+  preparedSlotUtilizationPct: number;
+  riskLevel: TwoPhaseCommitRiskLevel;
+  recommendedAction: string;
 }
 
 export interface MvccSimulationRequest {

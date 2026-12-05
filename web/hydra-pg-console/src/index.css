@@ -1,15 +1,15 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Space Grotesk", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-  --color-ivory: #F9F8F4;
-  --color-ivory-surface: #FFFFFF;
-  --color-ivory-border: #E5E2D7;
+  --font-sans: "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "Cascadia Code", "JetBrains Mono", Consolas, ui-monospace, SFMono-Regular, monospace;
+  --color-limestone: #F5F1E7;
+  --color-limestone-card: #FCFBF8;
+  --color-limestone-border: #DDD6C7;
   --color-pg-cobalt: #1D4ED8;
-  --color-pg-emerald: #059669;
-  --color-pg-amber: #D97706;
-  --color-pg-crimson: #DC2626;
+  --color-pg-copper: #B45309;
+  --color-pg-emerald: #047857;
+  --color-pg-crimson: #B91C1C;
 }
 
 :root {
@@ -17,57 +17,77 @@
   --ease-studio: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-html,
+/* Rule 12 Anti-Scroll-Trap: overflow-x: clip only; zero overscroll-behavior on html/body */
+html {
+  margin: 0;
+  padding: 0;
+  background-color: #F5F1E7;
+  color: #111827;
+  overflow-x: clip;
+}
+
 body {
   margin: 0;
   padding: 0;
-  background-color: #F9F8F4;
+  background-color: #F5F1E7;
   color: #111827;
-  font-family: "Space Grotesk", system-ui, -apple-system, sans-serif;
-  overflow-x: hidden;
-  overscroll-behavior: contain;
+  font-family: "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+  overflow-x: clip;
 }
 
 .font-mono-tech {
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  font-family: "Cascadia Code", "JetBrains Mono", Consolas, ui-monospace, SFMono-Regular, monospace;
 }
 
 .cleanroom-card {
-  background-color: #FFFFFF;
-  border: 1px solid #E5E2D7;
-  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04), 0 4px 16px rgba(17, 24, 39, 0.025);
+  background-color: #FCFBF8;
+  border: 1px solid #DDD6C7;
+  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04), 0 6px 18px rgba(30, 41, 59, 0.035);
   transition: border-color 180ms var(--ease-studio), box-shadow 180ms var(--ease-studio);
 }
 
-.cleanroom-grid-bg {
+.limestone-grid-bg {
   background-image:
-    linear-gradient(to right, rgba(29, 78, 216, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(29, 78, 216, 0.045) 1px, transparent 1px);
-  background-size: 28px 28px;
+    linear-gradient(to right, rgba(29, 78, 216, 0.038) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(180, 83, 9, 0.032) 1px, transparent 1px);
+  background-size: 32px 32px;
 }
 
 input[type="range"] {
   accent-color: #1D4ED8;
 }
 
-/* Wave 9 VIP Pro Ultra Smoothness, Live FPS Telemetry Pill & Shortcut Legend */
 button {
   transition-timing-function: var(--ease-studio);
 }
 
 footer {
   content-visibility: auto;
-  contain-intrinsic-size: auto 120px;
+  contain-intrinsic-size: auto 96px;
 }
 
-pre {
-  overscroll-behavior: contain;
+.hydra-callout-pin {
+  background-color: rgba(252, 251, 248, 0.96);
+  border-color: #CBD5E1;
+  color: #0F172A;
 }
 
-.stage-fps-pill[data-state="paused"] {
-  border-color: #FCD34D;
-  background-color: rgba(255, 251, 235, 0.94);
-  color: #B45309;
+.hydra-callout-pin[data-tone="hot"] {
+  background-color: rgba(254, 242, 242, 0.96);
+  border-color: #DC2626;
+  color: #991B1B;
+}
+
+.hydra-callout-pin[data-tone="failed"] {
+  background-color: rgba(127, 29, 29, 0.95);
+  border-color: #F87171;
+  color: #FEF2F2;
+}
+
+.hydra-callout-pin[data-tone="split"] {
+  background-color: rgba(236, 253, 245, 0.96);
+  border-color: #059669;
+  color: #065F46;
 }
 
 .shortcut-kbd {
@@ -80,7 +100,7 @@ pre {
   border: 1px solid #CBD5E1;
   background: #FFFFFF;
   color: #1D4ED8;
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  font-family: "Cascadia Code", "JetBrains Mono", Consolas, ui-monospace, SFMono-Regular, monospace;
   font-size: 10.5px;
   font-weight: 700;
   line-height: 1.4;
@@ -89,15 +109,14 @@ pre {
 .shortcut-legend-popover {
   position: fixed;
   right: 16px;
-  bottom: 16px;
+  top: 66px;
   z-index: 60;
   width: min(320px, calc(100vw - 24px));
   padding: 12px 14px;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.95);
+  background: #FCFBF8;
   border: 1px solid #CBD5E1;
-  backdrop-filter: blur(12px);
-  box-shadow: 0 14px 36px rgba(17, 24, 39, 0.14);
+  box-shadow: 0 14px 36px rgba(17, 24, 39, 0.16);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -109,11 +128,11 @@ pre {
   justify-content: space-between;
   gap: 8px;
   padding-bottom: 8px;
-  border-bottom: 1px solid #E5E2D7;
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  border-bottom: 1px solid #DDD6C7;
+  font-family: "Cascadia Code", "JetBrains Mono", Consolas, ui-monospace, SFMono-Regular, monospace;
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   color: #1D4ED8;
 }
 
@@ -122,13 +141,12 @@ pre {
   cursor: pointer;
   padding: 2px 7px;
   border-radius: 4px;
-  border: 1px solid #E5E2D7;
-  background: #F9F8F4;
-  color: #4B5563;
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  border: 1px solid #DDD6C7;
+  background: #F5F1E7;
+  color: #374151;
+  font-family: "Cascadia Code", "JetBrains Mono", Consolas, ui-monospace, SFMono-Regular, monospace;
   font-size: 10px;
   font-weight: 700;
-  transition: border-color 180ms var(--ease-studio), color 180ms var(--ease-studio);
 }
 
 .shortcut-close-btn:hover {
@@ -151,12 +169,19 @@ pre {
   justify-content: space-between;
   gap: 10px;
   font-size: 12px;
-  color: #374151;
+  color: #1F2937;
 }
 
 @media print {
+  header,
+  .no-print {
+    display: none !important;
+  }
   footer {
     content-visibility: visible;
+  }
+  body {
+    background: #FFFFFF;
   }
 }
 

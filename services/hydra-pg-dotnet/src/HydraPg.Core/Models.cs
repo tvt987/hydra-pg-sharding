@@ -72,7 +72,89 @@ public sealed record RebalanceResult(
     IReadOnlyList<ShardLoadSnapshot> ShardsBefore,
     IReadOnlyList<ShardLoadSnapshot> ShardsAfter,
     IReadOnlyList<RebalancePhase> Phases,
-    IReadOnlyList<KeyPlacementResult> SamplePlacements);
+    IReadOnlyList<KeyPlacementResult> SamplePlacements,
+    double GiniSkewBefore = 0.0,
+    double GiniSkewAfter = 0.0);
+
+public sealed record MigrationComparisonRequest(
+    int ShardsBefore = 6,
+    int ShardsAfter = 8,
+    int VnodesPerShard = 128,
+    string HashAlgorithm = "SHA256",
+    int SampleKeyCount = 2048);
+
+public sealed record MigrationComparisonResult(
+    int ShardsBefore,
+    int ShardsAfter,
+    int VnodesPerShard,
+    string HashAlgorithm,
+    int SampleKeyCount,
+    int ModuloMovedKeys,
+    double ModuloMovedPct,
+    int ConsistentRingMovedKeys,
+    double ConsistentRingMovedPct,
+    int JumpHashMovedKeys,
+    double JumpHashMovedPct,
+    double TheoreticalOptimalMovedPct);
+
+public sealed record WalReplicationRequest(
+    string CommitMode = "on",
+    int StandbyCount = 2,
+    int QuorumSyncStandbys = 1,
+    double InterAzRttMs = 1.8,
+    double WalFsyncMs = 0.65,
+    int WriteQps = 6_500,
+    int AvgWalRecordBytes = 384,
+    double WalBandwidthMbps = 125.0,
+    int FailoverDetectMs = 1_500,
+    int SimulatedHealthyStandbys = 2);
+
+public sealed record WalReplicationResult(
+    string CommitMode,
+    int TotalNodes,
+    int StandbyCount,
+    int QuorumSyncStandbys,
+    int SimulatedHealthyStandbys,
+    bool QuorumAchievable,
+    double WalGenMbps,
+    double LinkUtilizationPct,
+    double CommitOverheadMs,
+    double WalSenderLagMs,
+    double P50WriteLatencyMs,
+    double P99WriteLatencyMs,
+    double RpoSeconds,
+    long RpoLostTransactions,
+    double RaftElectionMs,
+    double WalReplayRecoveryMs,
+    double RtoMs,
+    string DurabilityTier,
+    string PostgresConfigSql);
+
+public sealed record TwoPhaseCommitRequest(
+    int ParticipatingShards = 4,
+    int ArrivalTps = 1_800,
+    double LocalExecMs = 1.6,
+    double NetworkRttMs = 1.4,
+    double WalFsyncMs = 0.65,
+    double HotKeySkewPct = 25.0,
+    bool CoordinatorCrashSimulated = false,
+    int MaxPreparedTransactions = 256);
+
+public sealed record TwoPhaseCommitResult(
+    int ParticipatingShards,
+    int ArrivalTps,
+    double PreparePhaseMs,
+    double CommitPhaseMs,
+    double Total2PcLatencyMs,
+    double LockHoldWindowMs,
+    double ConcurrentInFlightTx,
+    double LockContentionProbabilityPct,
+    double DeadlockAbortRatePct,
+    int EffectiveCommittedTps,
+    int InDoubtPreparedXactsOnCrash,
+    double PreparedSlotUtilizationPct,
+    string RiskLevel,
+    string RecommendedAction);
 
 public sealed record MvccSimulationRequest(
     string TableName = "orders_shard_03",
