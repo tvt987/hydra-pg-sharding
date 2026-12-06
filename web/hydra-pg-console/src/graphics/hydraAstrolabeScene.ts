@@ -1342,6 +1342,8 @@ export class HydraAstrolabeController {
     this.dragMovedPx = 0;
   };
 
+  private lastHoverRaycastMs = 0;
+
   private readonly onPointerMove = (ev: PointerEvent): void => {
     if (this.isDragging) {
       const dx = ev.clientX - this.dragStartX;
@@ -1354,6 +1356,9 @@ export class HydraAstrolabeController {
       return;
     }
 
+    const _nowH = performance.now();
+    if (_nowH - this.lastHoverRaycastMs < 45) return;
+    this.lastHoverRaycastMs = _nowH;
     const hitShard = this.raycastShardAt(ev.clientX, ev.clientY);
     if (hitShard !== this.hoveredShardId) {
       this.hoveredShardId = hitShard;
@@ -1392,7 +1397,7 @@ export class HydraAstrolabeController {
     const dom = this.runtime.renderer.domElement;
     dom.style.cursor = 'grab';
     dom.addEventListener('pointerdown', this.onPointerDown);
-    window.addEventListener('pointermove', this.onPointerMove);
+    window.addEventListener('pointermove', this.onPointerMove, { passive: true });
     window.addEventListener('pointerup', this.onPointerUp);
     dom.addEventListener('pointerleave', this.onPointerLeave);
     dom.addEventListener('wheel', this.onWheel, { passive: false });
