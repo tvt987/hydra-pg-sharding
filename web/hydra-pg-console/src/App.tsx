@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import {
   Activity,
+  BookOpen,
   ChevronDown,
   Database,
   Flame,
@@ -52,6 +53,7 @@ import type {
 import type { WorkbenchSection } from "./components/WorkbenchDeep";
 
 const WorkbenchDeep = lazy(() => import("./components/WorkbenchDeep"));
+const ProjectDocsDrawer = lazy(() => import("./components/ProjectDocsDrawer"));
 
 const WORKBENCH_SECTIONS: readonly WorkbenchSection[] = [
   "ring",
@@ -87,6 +89,7 @@ export default function App() {
   const [simPaused, setSimPaused] = useState<boolean>(false);
   const [cameraResetSeq, setCameraResetSeq] = useState<number>(0);
   const [showShortcuts, setShowShortcuts] = useState<boolean>(false);
+  const [docsOpen, setDocsOpen] = useState<boolean>(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -123,6 +126,7 @@ export default function App() {
 
   useEffect(() => {
     const onKeyDown = (ev: KeyboardEvent) => {
+      if (docsOpen) return;
       const action = resolveStudioShortcut(ev, WORKBENCH_SECTIONS.length);
       if (!action) return;
       if (action.type === "tab") {
@@ -145,7 +149,7 @@ export default function App() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [docsOpen]);
 
   const t = TRANSLATIONS[lang];
 
@@ -362,16 +366,16 @@ export default function App() {
   return (
     <div className="min-h-screen bg-[#F5F1E7] text-[#111827] limestone-grid-bg">
       <header className="sticky top-0 z-30 border-b border-[#DDD6C7] bg-[#FAF7F0]">
-        <div className="mx-auto flex max-w-[1416px] items-center justify-between gap-3 px-3 py-2.5 sm:px-5">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <div className="mx-auto flex max-w-[1416px] items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-5">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1D4ED8] text-white">
               <Database className="h-4 w-4" />
             </div>
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
               <h1 className="text-base font-bold tracking-tight text-[#111827] whitespace-nowrap">
                 {t.brandTitle}
               </h1>
-              <span className="rounded-md border border-[#BFDBFE] bg-[#EFF6FF] px-2 py-0.5 font-mono-tech text-[10px] font-bold text-[#1D4ED8] whitespace-nowrap">
+              <span className="hidden rounded-md border border-[#BFDBFE] bg-[#EFF6FF] px-2 py-0.5 font-mono-tech text-[10px] font-bold text-[#1D4ED8] whitespace-nowrap sm:inline-block">
                 {t.studio.twinBadge}
               </span>
               <span className="hidden font-mono-tech text-xs text-[#475569] xl:inline">
@@ -380,7 +384,7 @@ export default function App() {
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => scrollToWorkbench("wal2pc")}
@@ -392,11 +396,33 @@ export default function App() {
 
             <button
               type="button"
+              data-testid="project-docs-launcher"
+              onClick={() => {
+                setShowShortcuts(false);
+                setDocsOpen(true);
+              }}
+              aria-haspopup="dialog"
+              aria-expanded={docsOpen}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1.5 font-mono-tech text-xs font-bold whitespace-nowrap transition sm:px-2.5 ${
+                docsOpen
+                  ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
+                  : "border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8] hover:border-[#1D4ED8] hover:bg-[#1D4ED8] hover:text-white"
+              }`}
+            >
+              <BookOpen className="h-3.5 w-3.5 shrink-0" />
+              <span className="sm:hidden">{lang === "vi" ? "Tài liệu" : "Docs"}</span>
+              <span className="hidden sm:inline">
+                {lang === "vi" ? "Tài Liệu Dự Án" : "Docs & Tech"}
+              </span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setShowShortcuts((v) => !v)}
               aria-expanded={showShortcuts}
               aria-label={t.shortcuts.title}
               title="?"
-              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 font-mono-tech text-xs font-semibold whitespace-nowrap transition ${
+              className={`inline-flex items-center gap-1 rounded-lg border px-1.5 py-1.5 font-mono-tech text-xs font-semibold whitespace-nowrap transition sm:px-2 ${
                 showShortcuts
                   ? "border-[#1D4ED8] bg-[#EFF6FF] text-[#1D4ED8]"
                   : "border-[#DDD6C7] bg-[#F5F1E7] text-[#334155] hover:bg-white"
@@ -411,7 +437,7 @@ export default function App() {
               role="group"
               aria-label="Language switch"
             >
-              <Globe className="mx-1 h-3.5 w-3.5 text-[#475569]" />
+              <Globe className="mx-1 hidden h-3.5 w-3.5 text-[#475569] sm:block" />
               <button
                 type="button"
                 onClick={() => setLang("en")}
@@ -811,6 +837,16 @@ export default function App() {
             </li>
           </ul>
         </aside>
+      )}
+
+      {docsOpen && (
+        <Suspense fallback={null}>
+          <ProjectDocsDrawer
+            open={docsOpen}
+            lang={lang}
+            onClose={() => setDocsOpen(false)}
+          />
+        </Suspense>
       )}
     </div>
   );
