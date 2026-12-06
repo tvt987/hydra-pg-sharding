@@ -438,6 +438,12 @@ export class StudioStageRuntime {
   private isDisposed = false;
   private resizeObserver: ResizeObserver | null = null;
   private intersectionObserver: IntersectionObserver | null = null;
+  // Wave 15 v2: Real-GPU Adaptive Smoothness
+  private hwDprScale = 1.0;
+  private isModalPaused = false;
+  private resizeRafId: number | null = null;
+  private scrollingUntilMs = 0;
+  private hwSlowStreak = 0;
 
   public constructor(options: StudioStageRuntimeOptions) {
     this.container = options.container;
@@ -473,6 +479,8 @@ export class StudioStageRuntime {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.04;
     this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
     this.renderer.shadowMap.type =
       this.activeTier === 'balanced-swiftshader' ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
     this.renderer.shadowMap.autoUpdate = this.activeTier === 'high-gpu';
@@ -518,7 +526,11 @@ export class StudioStageRuntime {
         ? Math.min(nativeDpr, this.tierProfile.maxDpr)
         : Math.min(nativeDpr, this.swiftshaderMaxDpr);
 
-    this.renderer.setPixelRatio(dpr);
+    const effectiveDpr =
+      this.activeTier === 'high-gpu'
+        ? Math.max(0.85, Math.min(dpr, this.isIntegratedHardwareGpu() ? 1.25 : 1.5) * this.hwDprScale)
+        : dpr;
+    this.renderer.setPixelRatio(effectiveDpr);
     this.renderer.setSize(width, height, false);
     this.invalidateShadows();
 
@@ -579,6 +591,41 @@ export class StudioStageRuntime {
     return metrics;
   }
 
+  private isIntegratedHardwareGpu(): boolean {
+    return /intel|uhd|iris|radeon\s+graphics|radeon\(tm\)\s+vega|vega\s+\d|mali|adreno|powervr/i.test(
+      this.tierProfile.rendererString || '',
+    );
+  }
+
+  private readonly handleModalPause = (ev: Event): void => {
+    const paused = Boolean((ev as CustomEvent<{ paused?: boolean }>).detail?.paused);
+    if (paused === this.isModalPaused) return;
+    this.isModalPaused = paused;
+    if (!paused && !this.isDisposed) {
+      this.handleVisibilityChange();
+    }
+  };
+
+  private stepDownHardwareQuality(): void {
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
+    const selfAny = this as unknown as { postProcessor?: { dispose(): void } | null };
+    if (selfAny.postProcessor) {
+      selfAny.postProcessor.dispose();
+      selfAny.postProcessor = null;
+      return;
+    }
+    const nextScale = this.hwDprScale > 0.86 ? 0.85 : this.hwDprScale > 0.73 ? 0.72 : this.hwDprScale;
+    if (nextScale < this.hwDprScale) {
+      this.hwDprScale = nextScale;
+      this.resize();
+    }
+  }
+
+  private readonly handleScrollBurst = (): void => {
+    this.scrollingUntilMs = performance.now() + 220;
+  };
+
   private readonly handleVisibilityChange = (): void => {
     if (typeof document === 'undefined') return;
     this.isDocumentHidden = document.hidden;
@@ -599,11 +646,20 @@ export class StudioStageRuntime {
     if (typeof document !== 'undefined') {
       this.isDocumentHidden = document.hidden;
       document.addEventListener('visibilitychange', this.handleVisibilityChange);
+      if (typeof window !== 'undefined') {
+        window.addEventListener('tvt:pause-bg-webgl', this.handleModalPause);
+        window.addEventListener('wheel', this.handleScrollBurst, { passive: true });
+        window.addEventListener('scroll', this.handleScrollBurst, { passive: true });
+      }
     }
 
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => {
-        this.resize();
+        if (this.resizeRafId !== null || this.isDisposed) return;
+        this.resizeRafId = requestAnimationFrame(() => {
+          this.resizeRafId = null;
+          this.resize();
+        });
       });
       this.resizeObserver.observe(this.container);
     }
@@ -679,6 +735,22 @@ export class StudioStageRuntime {
 
   private readonly tick = (nowMs: number): void => {
     this.rafId = null;
+    if (this.isDisposed || this.isModalPaused) return;
+    const _w15Dt = this.lastTimestampMs > 0 ? nowMs - this.lastTimestampMs : 0;
+    if (this.activeTier === 'high-gpu' && nowMs >= this.scrollingUntilMs && this.frameCounter >= 6 && _w15Dt > 24 && _w15Dt < 400) {
+      this.hwSlowStreak += 1;
+      if (this.hwSlowStreak >= 6) {
+        this.hwSlowStreak = 0;
+        this.stepDownHardwareQuality();
+      }
+    } else if (this.hwSlowStreak > 0) {
+      this.hwSlowStreak -= 1;
+    }
+    if (this.frameCounter >= 2 && nowMs < this.scrollingUntilMs) {
+      this.lastTimestampMs = nowMs;
+      this.scheduleNextFrame();
+      return;
+    }
     if (this.isDisposed || this.isDocumentHidden || !this.isInViewport || this.isUserPaused) {
       return;
     }
@@ -728,7 +800,7 @@ export class StudioStageRuntime {
       this.frameCounter === 1 ||
       this.frameCounter === 4 ||
       this.frameCounter === 8 ||
-      this.frameCounter % 20 === 0
+      this.frameCounter % 90 === 0
     ) {
       this.publishTelemetrySnapshot();
     }
@@ -758,6 +830,15 @@ export class StudioStageRuntime {
 
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('tvt:pause-bg-webgl', this.handleModalPause);
+        window.removeEventListener('wheel', this.handleScrollBurst);
+        window.removeEventListener('scroll', this.handleScrollBurst);
+      }
+      if (this.resizeRafId !== null) {
+        cancelAnimationFrame(this.resizeRafId);
+        this.resizeRafId = null;
+      }
     }
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
