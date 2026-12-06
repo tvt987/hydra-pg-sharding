@@ -57,3 +57,9 @@ export {
   type CalloutAnchor,
   type ProjectedCalloutPin,
 } from './spatialToolsOverlay';
+
+export {
+  createLivingShardActors,
+  type LivingShardActorsRig,
+  type ShardTowerAnchor,
+} from './livingShardActors';

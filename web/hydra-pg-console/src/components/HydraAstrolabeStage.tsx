@@ -1,17 +1,26 @@
 import { useEffect, useRef } from 'react';
 import {
+  Activity,
   Camera,
+  CheckCircle2,
   Eye,
+  Flame,
+  GitBranch,
   Minus,
   Moon,
   Pause,
   Play,
   Plus,
+  RefreshCw,
   RotateCcw,
   Scissors,
   Sun,
   Sunset,
 } from 'lucide-react';
+import {
+  getShardActivitySpec,
+  type ShardActivityPhaseId,
+} from '../engine/shardActivityDirector';
 import {
   HydraAstrolabeController,
   type HydraCameraPreset,
@@ -35,12 +44,27 @@ export interface HydraAstrolabeStageLabels {
   readonly orbitHint: string;
   readonly modeLabel: string;
   readonly lightingLabel: string;
+  readonly livingBarLabel: string;
+  readonly livingAutoCycle: string;
+  readonly livingZeroStall: string;
+  readonly phaseSteadyLabel: string;
+  readonly phaseSteadyHint: string;
+  readonly phaseSkewLabel: string;
+  readonly phaseSkewHint: string;
+  readonly phaseSplitLabel: string;
+  readonly phaseSplitHint: string;
+  readonly phaseBalancedLabel: string;
+  readonly phaseBalancedHint: string;
 }
 
 interface HydraAstrolabeStageProps {
   readonly state: HydraSceneState;
   readonly labels: HydraAstrolabeStageLabels;
   readonly resetSignal: number;
+  readonly activityPhase: ShardActivityPhaseId;
+  readonly autoCycle: boolean;
+  readonly onSelectActivityPhase: (phase: ShardActivityPhaseId) => void;
+  readonly onToggleAutoCycle: () => void;
   readonly onChangeLighting: (preset: HydraLightingPreset) => void;
   readonly onChangeCamera: (preset: HydraCameraPreset) => void;
   readonly onToggleCutaway: () => void;
@@ -53,6 +77,10 @@ export default function HydraAstrolabeStage({
   state,
   labels,
   resetSignal,
+  activityPhase,
+  autoCycle,
+  onSelectActivityPhase,
+  onToggleAutoCycle,
   onChangeLighting,
   onChangeCamera,
   onToggleCutaway,
@@ -132,6 +160,44 @@ export default function HydraAstrolabeStage({
     : 'text-[#334155] hover:bg-[#ede7da] hover:text-[#0f172a]';
 
   const hudBtnActive = 'bg-[#1d4ed8] text-white';
+  const activePhaseSpec = getShardActivitySpec(activityPhase);
+
+  const phaseItems: readonly {
+    readonly id: ShardActivityPhaseId;
+    readonly label: string;
+    readonly hint: string;
+    readonly activeCls: string;
+    readonly dotCls: string;
+  }[] = [
+    {
+      id: 'steady_oltp',
+      label: labels.phaseSteadyLabel,
+      hint: labels.phaseSteadyHint,
+      activeCls: 'bg-[#0284c7] text-white',
+      dotCls: 'bg-[#38bdf8]',
+    },
+    {
+      id: 'hotspot_skew',
+      label: labels.phaseSkewLabel,
+      hint: labels.phaseSkewHint,
+      activeCls: 'bg-[#d97706] text-white',
+      dotCls: 'bg-[#f59e0b]',
+    },
+    {
+      id: 'online_split',
+      label: labels.phaseSplitLabel,
+      hint: labels.phaseSplitHint,
+      activeCls: 'bg-[#b45309] text-white',
+      dotCls: 'bg-[#fbbf24]',
+    },
+    {
+      id: 'balanced_ring',
+      label: labels.phaseBalancedLabel,
+      hint: labels.phaseBalancedHint,
+      activeCls: 'bg-[#047857] text-white',
+      dotCls: 'bg-[#10b981]',
+    },
+  ];
 
   return (
     <div
@@ -238,84 +304,156 @@ export default function HydraAstrolabeStage({
         </div>
       </div>
 
-      {/* Bottom Bar Inside Stage: Camera Presets + Explicit +/- Zoom + Pause/Reset */}
-      <div className="absolute right-3 bottom-3 left-3 z-20 flex flex-wrap items-center justify-between gap-2">
+      {/* Unified Bottom Dock Inside Stage: Hydra PG Living Sharding Bar + Camera/Zoom Controls */}
+      <div className="pointer-events-none absolute right-2.5 bottom-2.5 left-2.5 z-20 flex flex-col gap-1.5 sm:right-3 sm:bottom-3 sm:left-3">
+        {/* Hydra PG Living Sharding Bar (4 Interactive Phases + Auto-Cycle Toggle) */}
         <div
-          className={`inline-flex flex-wrap items-center gap-0.5 rounded-lg border p-0.5 font-mono-tech text-[11px] ${hudSurface}`}
+          data-testid="living-sharding-bar"
+          className={`pointer-events-auto flex flex-wrap items-center justify-between gap-1.5 rounded-lg border px-1.5 py-1 font-mono-tech text-[10px] sm:px-2 sm:text-[11px] ${hudSurface}`}
           role="group"
-          aria-label="Camera views"
+          aria-label="Hydra PG Living Sharding Director"
         >
-          <Camera className="mx-1.5 h-3.5 w-3.5 shrink-0 text-[#1d4ed8]" />
-          {(
-            [
-              ['HERO', labels.camHero],
-              ['MVCC_MACRO', labels.camMacro],
-              ['TOP_WAL', labels.camTop],
-              ['KEY_PROBE', labels.camProbe],
-            ] as const
-          ).map(([preset, text]) => (
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="hidden items-center gap-1 pr-1 text-[10px] font-bold tracking-wide text-[#1d4ed8] md:inline-flex">
+              <span
+                className="h-2 w-2 rounded-full"
+                style={{ backgroundColor: activePhaseSpec.accentHex }}
+              />
+              <span>{labels.livingBarLabel}</span>
+            </span>
+
+            {phaseItems.map((item) => {
+              const active = activityPhase === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  data-testid={`living-phase-${item.id}`}
+                  aria-pressed={active}
+                  title={item.hint}
+                  onClick={() => onSelectActivityPhase(item.id)}
+                  className={`inline-flex items-center gap-1 rounded-md px-1.5 py-1 font-semibold whitespace-nowrap transition sm:px-2 ${
+                    active ? item.activeCls : hudBtnIdle
+                  }`}
+                >
+                  {item.id === 'steady_oltp' && <Activity className="h-3 w-3 shrink-0" />}
+                  {item.id === 'hotspot_skew' && <Flame className="h-3 w-3 shrink-0" />}
+                  {item.id === 'online_split' && <GitBranch className="h-3 w-3 shrink-0" />}
+                  {item.id === 'balanced_ring' && <CheckCircle2 className="h-3 w-3 shrink-0" />}
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <span
+              data-testid="living-phase-telemetry"
+              className="hidden items-center gap-1.5 rounded-md border border-[#cbd5e1]/40 px-2 py-0.5 text-[10px] font-semibold lg:inline-flex"
+            >
+              <span>P99 {activePhaseSpec.telemetry.p99LatencyMs.toFixed(1)}ms</span>
+              <span className="opacity-45">|</span>
+              <span>{labels.livingZeroStall}</span>
+            </span>
+
             <button
-              key={preset}
               type="button"
-              onClick={() => onChangeCamera(preset)}
-              className={`rounded-md px-2 py-1 font-semibold whitespace-nowrap transition ${
-                state.cameraPreset === preset ? hudBtnActive : hudBtnIdle
+              data-testid="living-autocycle-toggle"
+              aria-pressed={autoCycle}
+              onClick={onToggleAutoCycle}
+              className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 font-bold whitespace-nowrap transition ${
+                autoCycle
+                  ? 'border-[#047857] bg-[#047857] text-white'
+                  : isDarkHud
+                    ? 'border-[#334155] text-[#cbd5e1] hover:bg-[#1e293b]'
+                    : 'border-[#d6cfc0] text-[#334155] hover:bg-[#ede7da]'
               }`}
             >
-              {text}
+              <RefreshCw className="h-3 w-3 shrink-0" />
+              <span>{labels.livingAutoCycle}</span>
             </button>
-          ))}
+          </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          <span
-            className={`hidden rounded-lg border px-2.5 py-1 font-mono-tech text-[10.5px] xl:inline-flex ${hudSurface}`}
-          >
-            {labels.orbitHint}
-          </span>
-
+        {/* Camera Presets + Explicit +/- Zoom + Pause/Reset */}
+        <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-2">
           <div
-            className={`inline-flex items-center gap-0.5 rounded-lg border p-0.5 font-mono-tech text-[11px] ${hudSurface}`}
+            className={`inline-flex flex-wrap items-center gap-0.5 rounded-lg border p-0.5 font-mono-tech text-[10.5px] sm:text-[11px] ${hudSurface}`}
+            role="group"
+            aria-label="Camera views"
           >
-            <button
-              type="button"
-              onClick={() => controllerRef.current?.zoomStep(-2.0)}
-              aria-label="Zoom in 3D camera"
-              title="Zoom in (+)"
-              className={`rounded-md p-1 transition ${hudBtnIdle}`}
+            <Camera className="mx-1.5 h-3.5 w-3.5 shrink-0 text-[#1d4ed8]" />
+            {(
+              [
+                ['HERO', labels.camHero],
+                ['MVCC_MACRO', labels.camMacro],
+                ['TOP_WAL', labels.camTop],
+                ['KEY_PROBE', labels.camProbe],
+              ] as const
+            ).map(([preset, text]) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => onChangeCamera(preset)}
+                className={`rounded-md px-1.5 py-1 font-semibold whitespace-nowrap transition sm:px-2 ${
+                  state.cameraPreset === preset ? hudBtnActive : hudBtnIdle
+                }`}
+              >
+                {text}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <span
+              className={`hidden rounded-lg border px-2.5 py-1 font-mono-tech text-[10.5px] xl:inline-flex ${hudSurface}`}
             >
-              <Plus className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => controllerRef.current?.zoomStep(2.0)}
-              aria-label="Zoom out 3D camera"
-              title="Zoom out (-)"
-              className={`rounded-md p-1 transition ${hudBtnIdle}`}
+              {labels.orbitHint}
+            </span>
+
+            <div
+              className={`inline-flex items-center gap-0.5 rounded-lg border p-0.5 font-mono-tech text-[10.5px] sm:text-[11px] ${hudSurface}`}
             >
-              <Minus className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={onTogglePause}
-              aria-pressed={state.paused}
-              title="Space"
-              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 font-semibold whitespace-nowrap transition ${
-                state.paused ? 'bg-[#b45309] text-white' : hudBtnIdle
-              }`}
-            >
-              {state.paused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
-              <span>{state.paused ? labels.play : labels.pause}</span>
-            </button>
-            <button
-              type="button"
-              onClick={onResetCamera}
-              title="R"
-              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 font-semibold whitespace-nowrap transition ${hudBtnIdle}`}
-            >
-              <RotateCcw className="h-3 w-3" />
-              <span>{labels.resetCam}</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => controllerRef.current?.zoomStep(-2.0)}
+                aria-label="Zoom in 3D camera"
+                title="Zoom in (+)"
+                className={`rounded-md p-1 transition ${hudBtnIdle}`}
+              >
+                <Plus className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => controllerRef.current?.zoomStep(2.0)}
+                aria-label="Zoom out 3D camera"
+                title="Zoom out (-)"
+                className={`rounded-md p-1 transition ${hudBtnIdle}`}
+              >
+                <Minus className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={onTogglePause}
+                aria-pressed={state.paused}
+                title="Space"
+                className={`inline-flex items-center gap-1 rounded-md px-2 py-1 font-semibold whitespace-nowrap transition ${
+                  state.paused ? 'bg-[#b45309] text-white' : hudBtnIdle
+                }`}
+              >
+                {state.paused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
+                <span>{state.paused ? labels.play : labels.pause}</span>
+              </button>
+              <button
+                type="button"
+                onClick={onResetCamera}
+                title="R"
+                className={`inline-flex items-center gap-1 rounded-md px-2 py-1 font-semibold whitespace-nowrap transition ${hudBtnIdle}`}
+              >
+                <RotateCcw className="h-3 w-3" />
+                <span>{labels.resetCam}</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>

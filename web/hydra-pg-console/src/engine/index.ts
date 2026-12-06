@@ -6,3 +6,4 @@ export * from "./distributedSqlPlanner";
 export * from "./ddlExportEngine";
 export * from "./walReplicationEngine";
 export * from "./twoPhaseCommitEngine";
+export * from "./shardActivityDirector";

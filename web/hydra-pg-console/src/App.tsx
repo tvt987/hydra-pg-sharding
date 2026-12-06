@@ -14,21 +14,28 @@ import {
   Sparkles,
 } from "lucide-react";
 import {
+  advanceShardActivityState,
   buildBaselineShards,
   buildShardIds,
   computeJumpConsistentHash,
   computeSha256Uint64,
   ConsistentHashRing,
+  createInitialShardActivityState,
   DEFAULT_MVCC_REQUEST,
   DEFAULT_REBALANCE_REQUEST,
   DEFAULT_SQL_PLAN_REQUEST,
   DEFAULT_TWO_PHASE_COMMIT_REQUEST,
   DEFAULT_WAL_REPLICATION_REQUEST,
+  getShardActivitySpec,
+  selectShardActivityPhase,
   simulateRebalance,
   simulateTwoPhaseCommit,
   simulateWalReplication,
+  toggleShardActivityAutoCycle,
   type MvccSimulationRequest,
   type RebalanceRequest,
+  type ShardActivityPhaseId,
+  type ShardActivityState,
   type SqlPlanRequest,
   type TwoPhaseCommitRequest,
   type WalReplicationRequest,
@@ -65,7 +72,10 @@ export default function App() {
   const [mvccReq, setMvccReq] = useState<MvccSimulationRequest>(DEFAULT_MVCC_REQUEST);
   const [planReq, setPlanReq] = useState<SqlPlanRequest>(DEFAULT_SQL_PLAN_REQUEST);
 
-  const [clusterMode, setClusterMode] = useState<HydraClusterMode>("REBALANCED");
+  const [clusterMode, setClusterMode] = useState<HydraClusterMode>("BALANCED");
+  const [activityState, setActivityState] = useState<ShardActivityState>(() =>
+    createInitialShardActivityState("steady_oltp", false)
+  );
   const [lighting, setLighting] = useState<HydraLightingPreset>("daylight");
   const [cameraPreset, setCameraPreset] = useState<HydraCameraPreset>("HERO");
   const [cutawayEnabled, setCutawayEnabled] = useState<boolean>(false);
@@ -84,6 +94,32 @@ export default function App() {
     }, 200);
     return () => window.clearTimeout(timer);
   }, []);
+
+  useEffect(() => {
+    if (!activityState.autoCycle || simPaused) return;
+    const spec = getShardActivitySpec(activityState.phase);
+    const remainingMs = Math.max(
+      250,
+      (spec.durationSec - activityState.phaseElapsedSec) * 1000
+    );
+    const timer = window.setTimeout(() => {
+      setActivityState((prev) => {
+        if (!prev.autoCycle) return prev;
+        const next = advanceShardActivityState(prev, spec.durationSec);
+        const nextSpec = getShardActivitySpec(next.phase);
+        setFailedShardId(null);
+        setClusterMode(nextSpec.targetClusterMode);
+        setSelectedShardId(nextSpec.focusShardId);
+        return next;
+      });
+    }, remainingMs);
+    return () => window.clearTimeout(timer);
+  }, [
+    activityState.autoCycle,
+    activityState.phase,
+    activityState.phaseElapsedSec,
+    simPaused,
+  ]);
 
   useEffect(() => {
     const onKeyDown = (ev: KeyboardEvent) => {
@@ -190,6 +226,7 @@ export default function App() {
       walLagMs: walResult.walSenderLagMs,
       twoPcContentionPct: twoPcResult.lockContentionProbabilityPct,
       paused: simPaused,
+      activityPhase: activityState.phase,
     }),
     [
       activeShards,
@@ -207,6 +244,7 @@ export default function App() {
       walResult.walSenderLagMs,
       twoPcResult.lockContentionProbabilityPct,
       simPaused,
+      activityState.phase,
     ]
   );
 
@@ -236,6 +274,20 @@ export default function App() {
     });
   };
 
+  const handleSelectActivityPhase = (phase: ShardActivityPhaseId) => {
+    const spec = getShardActivitySpec(phase);
+    setActivityState((prev) => selectShardActivityPhase(prev, phase, true));
+    setFailedShardId(null);
+    setVacuumActive(false);
+    setClusterMode(spec.targetClusterMode);
+    setSelectedShardId(spec.focusShardId);
+    setCameraPreset("HERO");
+  };
+
+  const handleToggleAutoCycle = () => {
+    setActivityState((prev) => toggleShardActivityAutoCycle(prev));
+  };
+
   const handleInjectSkew = () => {
     setFailedShardId(null);
     setVacuumActive(false);
@@ -244,6 +296,7 @@ export default function App() {
       hotTenantTrafficPct: 85.0,
       hotShardIndex: Math.min(3, prev.shardCount),
     }));
+    setActivityState((prev) => selectShardActivityPhase(prev, "hotspot_skew", true));
     setClusterMode("HOT_SPIKE");
     setSelectedShardId("shard-03");
     setCameraPreset("MVCC_MACRO");
@@ -251,7 +304,9 @@ export default function App() {
 
   const handleSplitRebalance = () => {
     setFailedShardId(null);
+    setActivityState((prev) => selectShardActivityPhase(prev, "online_split", true));
     setClusterMode("REBALANCED");
+    setSelectedShardId("shard-07");
     setCameraPreset("HERO");
   };
 
@@ -284,7 +339,9 @@ export default function App() {
     setFailedShardId(null);
     setVacuumActive(false);
     setCutawayEnabled(false);
+    setActivityState((prev) => selectShardActivityPhase(prev, "steady_oltp", true));
     setClusterMode("BALANCED");
+    setSelectedShardId("shard-03");
     setCameraPreset("HERO");
   };
 
@@ -384,6 +441,10 @@ export default function App() {
             <HydraAstrolabeStage
               state={sceneState}
               resetSignal={cameraResetSeq}
+              activityPhase={activityState.phase}
+              autoCycle={activityState.autoCycle}
+              onSelectActivityPhase={handleSelectActivityPhase}
+              onToggleAutoCycle={handleToggleAutoCycle}
               labels={{
                 daylight: t.studio.daylight,
                 atelier: t.studio.atelier,
@@ -399,6 +460,17 @@ export default function App() {
                 orbitHint: t.studio.orbitHint,
                 modeLabel,
                 lightingLabel,
+                livingBarLabel: t.studio.livingBarLabel,
+                livingAutoCycle: t.studio.livingAutoCycle,
+                livingZeroStall: t.studio.livingZeroStall,
+                phaseSteadyLabel: t.studio.phaseSteadyLabel,
+                phaseSteadyHint: t.studio.phaseSteadyHint,
+                phaseSkewLabel: t.studio.phaseSkewLabel,
+                phaseSkewHint: t.studio.phaseSkewHint,
+                phaseSplitLabel: t.studio.phaseSplitLabel,
+                phaseSplitHint: t.studio.phaseSplitHint,
+                phaseBalancedLabel: t.studio.phaseBalancedLabel,
+                phaseBalancedHint: t.studio.phaseBalancedHint,
               }}
               onChangeLighting={setLighting}
               onChangeCamera={setCameraPreset}

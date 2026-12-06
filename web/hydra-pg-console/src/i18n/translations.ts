@@ -51,6 +51,17 @@ export interface TranslationPack {
     wbTabPlanner: string;
     wbTabDdl: string;
     printRunbook: string;
+    livingBarLabel: string;
+    livingAutoCycle: string;
+    livingZeroStall: string;
+    phaseSteadyLabel: string;
+    phaseSteadyHint: string;
+    phaseSkewLabel: string;
+    phaseSkewHint: string;
+    phaseSplitLabel: string;
+    phaseSplitHint: string;
+    phaseBalancedLabel: string;
+    phaseBalancedHint: string;
   };
   wal2pc: {
     migrationTitle: string;
@@ -282,6 +293,17 @@ export const TRANSLATIONS: Record<Lang, TranslationPack> = {
       wbTabPlanner: "04 SQL Planner",
       wbTabDdl: "05 Citus DDL",
       printRunbook: "Print A4 Runbook",
+      livingBarLabel: "LIVE SHARDING",
+      livingAutoCycle: "Auto",
+      livingZeroStall: "0ms stall",
+      phaseSteadyLabel: "Steady OLTP",
+      phaseSteadyHint: "Cyan SQL query shuttles distribute cleanly around the consistent-hash astrolabe ring",
+      phaseSkewLabel: "Hotspot Skew",
+      phaseSkewHint: "Celebrity-key spike overloads shard-03 in amber; Principal DBA leans in inspecting console",
+      phaseSplitLabel: "Online Split",
+      phaseSplitHint: "Golden logical-replication stream migrates hot keyspace live onto shard-07 & shard-08 with zero stalls",
+      phaseBalancedLabel: "Balanced Ring",
+      phaseBalancedHint: "Emerald equilibrium seal crowns astrolabe & router console confirming <4ms p99 latency",
     },
     wal2pc: {
       migrationTitle: "Consistent-Hash vs Jump-Hash vs Modulo Key Migration",
@@ -511,6 +533,17 @@ export const TRANSLATIONS: Record<Lang, TranslationPack> = {
       wbTabPlanner: "04 Kế hoạch SQL",
       wbTabDdl: "05 Xuất DDL",
       printRunbook: "In quy trình A4",
+      livingBarLabel: "ĐIỀU PHỐI SHARD",
+      livingAutoCycle: "Tự động",
+      livingZeroStall: "0ms nghẽn",
+      phaseSteadyLabel: "Định Tuyến OLTP Ổn Định",
+      phaseSteadyHint: "Luồng truy vấn SQL màu lam phân bổ đều quanh vòng băm consistent-hash",
+      phaseSkewLabel: "Cảnh Báo Lệch Shard Nóng",
+      phaseSkewHint: "Xung khóa nóng đẩy shard-03 phát sáng hổ phách; Kiến trúc sư DBA nghiêng người kiểm tra bảng điều phối",
+      phaseSplitLabel: "Tách Shard Không Gián Đoạn",
+      phaseSplitHint: "Luồng nhân bản logic vàng-ngọc di trú nửa không gian khóa nóng sang shard mới không nghẽn ghi",
+      phaseBalancedLabel: "Cân Bằng Toàn Cụm",
+      phaseBalancedHint: "Vòng cân bằng ngọc bích bao phủ cụm và bảng điều phối xác nhận p99 dưới 4ms",
     },
     wal2pc: {
       migrationTitle: "So sánh Di trú Khóa: Consistent-Hash vs Jump-Hash vs Modulo",

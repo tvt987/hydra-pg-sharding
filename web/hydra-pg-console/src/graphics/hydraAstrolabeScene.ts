@@ -1,5 +1,9 @@
 import * as THREE from 'three';
-import type { RingVnode, ShardLoadSnapshot } from '../engine';
+import type { RingVnode, ShardActivityPhaseId, ShardLoadSnapshot } from '../engine';
+import {
+  createLivingShardActors,
+  type LivingShardActorsRig,
+} from './livingShardActors';
 import {
   AtelierSoftboxPMREM,
   ClinicalDaylightPMREM,
@@ -52,6 +56,7 @@ export interface HydraSceneState {
   readonly walLagMs: number;
   readonly twoPcContentionPct: number;
   readonly paused: boolean;
+  readonly activityPhase?: ShardActivityPhaseId;
 }
 
 export interface ShardCalloutPayload {
@@ -168,6 +173,7 @@ export class HydraAstrolabeController {
   private readonly splitBeamMats: THREE.ShaderMaterial[] = [];
   private readonly probeArmGroup: THREE.Group;
   private readonly probeReticleMesh: THREE.Mesh;
+  private readonly livingActors: LivingShardActorsRig;
 
   private readonly heroCenter = new THREE.Vector3(0, 1.4, 0);
   private readonly camTargetCurrent = new THREE.Vector3(0, 1.35, 0);
@@ -832,6 +838,10 @@ export class HydraAstrolabeController {
     cofferRing.userData.tvtIgnoreSightline = true;
     this.scene.add(cofferRing);
 
+    // 14. Wave 18 Living World Actors: Principal DBA Architect, Router Console, SQL Shuttles, Split Stream & Halos
+    this.livingActors = createLivingShardActors(reg, isSw);
+    heroRoot.add(this.livingActors.root);
+
     // Initial state sync + event listeners + start loop
     this.syncStateToScene(initialState, true);
     this.attachPointerControls();
@@ -922,11 +932,21 @@ export class HydraAstrolabeController {
       t.walMat.uniforms.uIntensity.value = next.lighting === 'night' ? 1.38 : 1.05;
     }
 
-    // 5. Split Rebalance Particle Beams visible during REBALANCED (or subtle preview in HOT_SPIKE)
-    const showSplitBeams = next.mode === 'REBALANCED' || next.shards.length >= 8;
+    // 5. Split Rebalance Particle Beams (soft shimmer accent underneath Living World Golden-Emerald Split Stream)
+    const activePhase = next.activityPhase ?? 'steady_oltp';
+    const showSplitBeams =
+      activePhase === 'online_split' ||
+      (next.mode === 'REBALANCED' && activePhase !== 'balanced_ring' && activePhase !== 'steady_oltp');
     for (let s = 0; s < this.splitBeamMeshes.length; s++) {
       this.splitBeamMeshes[s].visible = showSplitBeams;
-      this.splitBeamMats[s].uniforms.uOpacity.value = next.mode === 'REBALANCED' ? 0.88 : 0.38;
+      this.splitBeamMats[s].uniforms.uOpacity.value =
+        activePhase === 'online_split' ? 0.3 : 0.24;
+    }
+
+    // 5b. Sync Wave 18 Living World Actors (DBA, Router Console, SQL Shuttles, Halos)
+    this.livingActors.setPhase(activePhase, next.lighting, next.shards.length);
+    if (immediate) {
+      this.livingActors.update(0.016, 0.0, this.towers);
     }
 
     // 6. Central chamber & probe reticle
@@ -1025,9 +1045,9 @@ export class HydraAstrolabeController {
   private applyCameraPreset(preset: HydraCameraPreset, immediate: boolean): void {
     if (preset === 'HERO') {
       this.targetOrbitYaw = 0.28;
-      this.targetOrbitPitch = 0.45;
-      this.targetOrbitRadius = 17.0;
-      this.camTargetDesired.set(0, 1.45, 0);
+      this.targetOrbitPitch = 0.43;
+      this.targetOrbitRadius = 17.4;
+      this.camTargetDesired.set(0.25, 1.15, 0.35);
     } else if (preset === 'MVCC_MACRO') {
       const targetTower =
         this.towers.find((t) => t.shardId === this.currentState.selectedShardId) ??
@@ -1242,8 +1262,8 @@ export class HydraAstrolabeController {
     this.vacuumWaveLevel = dampValue(this.vacuumWaveLevel, targetVac, 5.0, dt);
 
     for (const t of this.towers) {
-      t.currentHeight = dampValue(t.currentHeight, t.targetHeight, 5.2, dt);
-      t.currentRise = dampValue(t.currentRise, t.targetRise, 5.2, dt);
+      t.currentHeight = dampValue(t.currentHeight, t.targetHeight, 9.5, dt);
+      t.currentRise = dampValue(t.currentRise, t.targetRise, 9.5, dt);
       t.glassMat.uniforms.uTime.value = elapsedSec;
       t.glassMat.uniforms.uVacuumWave.value = this.vacuumWaveLevel;
       t.walMat.uniforms.uTime.value = elapsedSec;
@@ -1258,6 +1278,7 @@ export class HydraAstrolabeController {
     }
 
     this.updateInstancedTowerParts(elapsedSec);
+    this.livingActors.update(dt, elapsedSec, this.towers);
     this.pushActiveCallout();
   };
 
