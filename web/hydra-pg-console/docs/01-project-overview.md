@@ -41,13 +41,14 @@ Các cụm PostgreSQL đa khách hàng (multi-tenant SaaS, thương mại điệ
 
 ---
 
-## 4. Sân Khấu 3D Living World / Wave 18 Living World 3D Actors
+## 4. Sân Khấu 3D Living World / Horological Brass & Sapphire Astrolabe Automata
 
-Sân khấu WebGL2 Three.js (`src/graphics/hydraAstrolabeScene.ts` + `src/graphics/livingShardActors.ts`) biến các chỉ số phân tán thành một **Xưởng Vòng Băm Astrolabe 3D** sống động, điều phối bởi `shardActivityDirector.ts`:
+Sân khấu WebGL2 Three.js (`src/graphics/hydraAstrolabeScene.ts` + `src/graphics/livingShardActors.ts`) biến các chỉ số phân tán thành một **Xưởng Vòng Băm Astrolabe 3D** cơ khí đồng thau & ngọc lam sống động, điều phối bởi `shardActivityDirector.ts`:
 
-- **Kiến Trúc Sư DBA Trưởng (Sculpted Principal Database Architect):** Nhân vật 3D có khớp thân, đầu, chân mày, kính thép mỏng, hai tay cử động tự nhiên trên bục đá vôi - đồng thau (`daisGroup`). Nhân vật nghiêng người kiểm tra màn hình khi xảy ra xung nóng `hotspot_skew`, gõ điều phối bàn cảm ứng và vung tay dẫn dòng di trú trong pha `online_split`.
+- **Cánh Tay Tách Shard & Compa Vòng Băm Đồng Thau (Articulated Brass Shard-Splitter & Consistent-Hash Pointer Arm):** Cơ cấu cơ khí đồng thau-coban chuẩn đồng hồ Thụy Sĩ (gồm bánh răng thoát ngang, bánh lắc tourbillon, khớp khuỷu hai thanh giằng và hàm compa gắn thấu kính ngọc lam) đặt cạnh bảng điều phối trên bục đá vôi (`daisGroup`). Tay quay tự động quét vòng băm, khóa chùm tia lam chuẩn đoán vào `shard-03` trong pha `hotspot_skew` và chiếu tia tách shard trực tiếp sang `shard-07`/`shard-08` trong pha `online_split`.
+- **Cặp Drone Từ Trường Quét Autovacuum MVCC (Autonomous Magnetic MVCC Autovacuum Sweeper Drones):** Hai vòng lơ lửng đồng thau-lục lam chuyển động ngược chiều trên quỹ đạo trong và ngoài vòng tháp thủy tinh MVCC, hội tụ quanh `shard-03` khi lệch tải và quét sạch gợn dead-tuple bằng vòng xung ngọc bích trong pha `balanced_ring`.
 - **Bảng Điều Phối Router & WAL (Illuminated PG Shard Topology & WAL Console):** Trạm điều khiển có màn hình telemetry động `CanvasTexture` (`512x256`) đổi nội dung theo 4 pha (`STEADY OLTP`, `SHARD-03 HOTSPOT SKEW`, `LIVE SPLIT PGOUTPUT`, `8-SHARD BALANCED`), bàn phím cảm ứng (`256x128`), vòng mini hologram xoay lơ lửng và vương miện ngọc bích khi cụm đạt cân bằng.
-- **36 Con Thoi Truy Vấn SQL (Animated SQL Query Shuttles):** Nén trong 1 `InstancedMesh` duy nhất, bay theo quỹ đạo đường cong Bezier bậc hai từ đầu phát của Router Console tới đỉnh các tháp shard theo phân bổ lưu lượng thời gian thực.
+- **36 Con Thoi Truy Vấn SQL & 16 Tàu Nhân Bản WAL (SQL Shuttles & Azure WAL-Replication Couriers):** Nén trong `InstancedMesh` riêng biệt, bay theo quỹ đạo đường cong Bezier bậc hai từ đầu phát Router Console tới các tháp shard và vút ngang qua lõi Raft Quorum trung tâm theo lưu lượng thời gian thực.
 - **Dòng Nhân Bản Logic Vàng-Ngọc (Logical Replication Split Stream):** Hai vòm ống phát sáng cùng `28` viên nang sao chép (1 `InstancedMesh`) chảy trực tiếp từ `shard-03` sang hai tháp mới `shard-07` và `shard-08`, kèm vòng đèn hiệu tiếp nhận màu ngọc bích.
 - **8 Tháp Silo MVCC & Cụm B-Tree Trung Tâm:** Mỗi tháp có thân thủy tinh borosilicate chạy shader `MvccBloatStrataGLSL` hiển thị ranh giới bản ghi sống / dead-tuple / sóng rửa Autovacuum, áo giáp mặt cắt `SectionCutawayGLSL` để lộ 10 phiến lưu trữ NVMe bên trong, kết nối bằng ống quang học WAL `PacketStreamBusGLSL` tới cụm 15 nút B-Tree trung tâm và vòng `1,024` nút ảo (`1 InstancedMesh`).
 

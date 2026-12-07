@@ -857,7 +857,7 @@ export class HydraAstrolabeController {
     cofferRing.userData.tvtIgnoreSightline = true;
     this.scene.add(cofferRing);
 
-    // 14. Wave 18 Living World Actors: Principal DBA Architect, Router Console, SQL Shuttles, Split Stream & Halos
+    // 14. Wave 21C Horological Automata: Brass Shard-Splitter Arm, Router Console, Autovacuum Sweeper Drones & WAL Couriers
     this.livingActors = createLivingShardActors(reg, isSw);
     heroRoot.add(this.livingActors.root);
 
@@ -967,7 +967,7 @@ export class HydraAstrolabeController {
         activePhase === 'online_split' ? 0.3 : 0.24;
     }
 
-    // 5b. Sync Wave 18 Living World Actors (DBA, Router Console, SQL Shuttles, Halos)
+    // 5b. Sync Wave 21C Horological Automata (Brass Shard-Splitter Arm, Router Console, Autovacuum Sweepers & WAL Couriers)
     this.livingActors.setPhase(activePhase, next.lighting, next.shards.length);
     if (immediate) {
       this.livingActors.update(0.016, 0.0, this.towers);

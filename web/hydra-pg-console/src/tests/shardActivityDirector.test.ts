@@ -40,22 +40,26 @@ describe("Wave 18 Hydra PG Living World Activity Director", () => {
     );
   });
 
-  it("maps choreography targets distinctly across DBA lean, alert halo, split stream & balanced seal", () => {
+  it("maps choreography targets distinctly across Brass Shard-Splitter arm, Autovacuum sweepers, split stream & balanced seal", () => {
     const steady = getShardActivitySpec("steady_oltp").choreography;
     const skew = getShardActivitySpec("hotspot_skew").choreography;
     const split = getShardActivitySpec("online_split").choreography;
     const balanced = getShardActivitySpec("balanced_ring").choreography;
 
-    // DBA leans in most during Hotspot Skew
-    expect(skew.dbaLeanForward).toBeGreaterThan(steady.dbaLeanForward * 2);
+    // Brass Shard-Splitter Arm clamps tightest & locks beam on Hotspot Skew
+    expect(skew.splitterCaliperClamp).toBeGreaterThan(steady.splitterCaliperClamp * 3);
+    expect(skew.splitterBeamIntensity).toBeGreaterThan(0.9);
     expect(skew.hotAlertIntensity).toBe(1.0);
     expect(skew.hotShardBias).toBeGreaterThan(0.8);
+    expect(skew.sweeperOrbitSpeed).toBeGreaterThan(steady.sweeperOrbitSpeed * 2);
 
-    // Online Split activates full golden-emerald logical replication stream + raised conducting arm
+    // Online Split fires maximum azure split/rebalance beam + elevates caliper arm + full pgoutput stream
     expect(split.splitStreamIntensity).toBe(1.0);
-    expect(split.dbaRightArmRaise).toBeGreaterThan(steady.dbaRightArmRaise * 2);
+    expect(split.splitterBeamIntensity).toBe(1.0);
+    expect(split.splitterElevation).toBeGreaterThan(steady.splitterElevation * 2);
 
-    // Balanced Ring crowns the astrolabe with full emerald equilibrium seal and clears thermal alerts
+    // Balanced Ring runs full Autovacuum dead-tuple purge sweep + emerald equilibrium seal and clears thermal alerts
+    expect(balanced.vacuumPurgeIntensity).toBe(1.0);
     expect(balanced.balancedSealIntensity).toBe(1.0);
     expect(balanced.hotAlertIntensity).toBe(0.0);
   });
@@ -122,10 +126,13 @@ describe("Wave 18 Hydra PG Living World Activity Director", () => {
     expect(computePhaseProgress01(later)).toBe(1);
   });
 
-  it("enforces Wave 18 3D stage invariants: ZERO PointLights, back-tilted open-face hair, ZERO emojis", () => {
+  it("enforces Wave 21C non-human horological automata invariants: ZERO PointLights, ZERO human DBA anatomy, ZERO emojis", () => {
     expect(livingActorsSrc).not.toMatch(/new\s+(?:THREE\.)?PointLight\b/);
     expect(livingActorsSrc).not.toMatch(/PointLight/);
-    expect(livingActorsSrc).toMatch(/rotation\.x\s*=\s*-0\.62/);
+    expect(livingActorsSrc).toContain("buildBrassShardSplitterArm");
+    expect(livingActorsSrc).toContain("buildAutovacuumSweeperDrone");
+    expect(livingActorsSrc).toContain("WAL_COURIER_COUNT");
+    expect(livingActorsSrc).not.toMatch(/buildPrincipalDba|PrincipalDbaParts|skinMat|hairCrown|trouserMat|eyebrow/i);
     expect(livingActorsSrc).not.toMatch(/dangerouslySetInnerHTML|innerHTML|\beval\(/);
     const emojiRe = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
     expect(emojiRe.test(livingActorsSrc)).toBe(false);

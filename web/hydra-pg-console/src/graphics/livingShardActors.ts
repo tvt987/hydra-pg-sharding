@@ -31,6 +31,7 @@ export interface LivingShardActorsRig {
 
 const RING_RADIUS = 6.35;
 const SHUTTLE_COUNT = 36;
+const WAL_COURIER_COUNT = 16;
 const SPLIT_CAPSULE_COUNT = 28;
 
 // Command dais sits cleanly in the open 45-deg wedge between shard-04 (+45 deg) and shard-05 (+90 deg)
@@ -39,18 +40,32 @@ const DAIS_WORLD_Y = 0.16;
 const DAIS_WORLD_Z = 4.48;
 const DAIS_WORLD_ROT_Y = 0.36;
 
+// Local positions on the widened dais (1.18m center-to-center separation -> 0% clipping across 360 deg)
+const ARM_LOCAL_X = -0.6;
+const ARM_LOCAL_Z = 0.06;
+const CONSOLE_LOCAL_X = 0.58;
+const CONSOLE_LOCAL_Z = -0.02;
+
+const COS_DAIS = Math.cos(DAIS_WORLD_ROT_Y);
+const SIN_DAIS = Math.sin(DAIS_WORLD_ROT_Y);
+
+// Precomputed Brass Shard-Splitter Turret world origin
+const ARM_WORLD_X = DAIS_WORLD_X + ARM_LOCAL_X * COS_DAIS + ARM_LOCAL_Z * SIN_DAIS;
+const ARM_WORLD_Z = DAIS_WORLD_Z - ARM_LOCAL_X * SIN_DAIS + ARM_LOCAL_Z * COS_DAIS;
+
 // Precomputed Router Console emitter world position for SQL query shuttle launch
-const CONSOLE_LOCAL_X = 0.46;
-const CONSOLE_LOCAL_Z = -0.04;
 const EMITTER_WORLD_X =
-  DAIS_WORLD_X +
-  CONSOLE_LOCAL_X * Math.cos(DAIS_WORLD_ROT_Y) +
-  CONSOLE_LOCAL_Z * Math.sin(DAIS_WORLD_ROT_Y);
+  DAIS_WORLD_X + CONSOLE_LOCAL_X * COS_DAIS + CONSOLE_LOCAL_Z * SIN_DAIS;
 const EMITTER_WORLD_Y = DAIS_WORLD_Y + 0.08 + 1.98;
 const EMITTER_WORLD_Z =
-  DAIS_WORLD_Z -
-  CONSOLE_LOCAL_X * Math.sin(DAIS_WORLD_ROT_Y) +
-  CONSOLE_LOCAL_Z * Math.cos(DAIS_WORLD_ROT_Y);
+  DAIS_WORLD_Z - CONSOLE_LOCAL_X * SIN_DAIS + CONSOLE_LOCAL_Z * COS_DAIS;
+
+function wrapAngleDelta(fromRad: number, toRad: number): number {
+  let delta = (toRad - fromRad) % (Math.PI * 2);
+  if (delta > Math.PI) delta -= Math.PI * 2;
+  if (delta < -Math.PI) delta += Math.PI * 2;
+  return delta;
+}
 
 function tagHeroTree(root: THREE.Object3D): void {
   root.traverse((obj) => {
@@ -264,568 +279,611 @@ function drawTouchDeckTexture(reg: DisposableRegistry): THREE.CanvasTexture {
   return reg.track(tex);
 }
 
-interface PrincipalDbaParts {
+// ============================================================================
+// PRIMARY NON-HUMAN ACTOR:
+// Articulated Brass Shard-Splitter & Consistent-Hash Pointer Arm
+// ============================================================================
+interface BrassShardSplitterArmParts {
   readonly group: THREE.Group;
-  readonly torsoPivot: THREE.Group;
-  readonly headPivot: THREE.Group;
-  readonly leftShoulderPivot: THREE.Group;
-  readonly leftElbowPivot: THREE.Group;
-  readonly rightShoulderPivot: THREE.Group;
-  readonly rightElbowPivot: THREE.Group;
-  readonly browLeft: THREE.Mesh;
-  readonly browRight: THREE.Mesh;
-  readonly lapelPinMat: THREE.MeshStandardMaterial;
+  readonly baseGearPivot: THREE.Group;
+  readonly turretYawPivot: THREE.Group;
+  readonly balanceWheelPivot: THREE.Group;
+  readonly shoulderPitchPivot: THREE.Group;
+  readonly elbowGearPivot: THREE.Group;
+  readonly elbowPitchPivot: THREE.Group;
+  readonly jawLeftPivot: THREE.Group;
+  readonly jawRightPivot: THREE.Group;
+  readonly emitterGimbalOuter: THREE.Mesh;
+  readonly emitterGimbalInner: THREE.Mesh;
+  readonly beamOriginNode: THREE.Object3D;
+  readonly statusJewelMat: THREE.MeshStandardMaterial;
+  readonly opticalCoreMat: THREE.MeshStandardMaterial;
+  readonly crystalMat: THREE.MeshBasicMaterial;
 }
 
-function buildPrincipalDba(reg: DisposableRegistry): PrincipalDbaParts {
+function buildBrassShardSplitterArm(
+  reg: DisposableRegistry,
+): BrassShardSplitterArmParts {
   const group = new THREE.Group();
+  group.name = 'BrassShardSplitterArm';
 
-  // Shared sculpted materials (studio directional + hemisphere + emissive PBR only)
-  const skinMat = reg.track(
+  // Swiss Horological Materials (directional + PMREM + emissive PBR only)
+  const brassMat = reg.track(
     new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#f2c8a4'),
-      emissive: new THREE.Color('#7c4a2d'),
-      emissiveIntensity: 0.08,
-      roughness: 0.48,
-      metalness: 0.02,
+      color: new THREE.Color('#d9b061'),
+      roughness: 0.24,
+      metalness: 0.92,
     }),
   );
-  const noseSkinMat = reg.track(
+  const brightBrassMat = reg.track(
     new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#e6b790'),
-      emissive: new THREE.Color('#7c4a2d'),
-      emissiveIntensity: 0.06,
-      roughness: 0.5,
-      metalness: 0.02,
+      color: new THREE.Color('#ecc87c'),
+      roughness: 0.2,
+      metalness: 0.94,
     }),
   );
-  const cheekMat = reg.track(
+  const bronzeMat = reg.track(
     new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#e99c89'),
-      roughness: 0.56,
-      metalness: 0.0,
-    }),
-  );
-  const hairMat = reg.track(
-    new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#211d1c'),
-      roughness: 0.62,
-      metalness: 0.06,
-    }),
-  );
-  const shirtMat = reg.track(
-    new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#faf6ec'),
-      roughness: 0.56,
-      metalness: 0.02,
-    }),
-  );
-  const vestMat = reg.track(
-    new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#2c4b73'),
-      roughness: 0.54,
-      metalness: 0.1,
-    }),
-  );
-  const vestTrimMat = reg.track(
-    new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#476c99'),
-      roughness: 0.44,
-      metalness: 0.18,
-    }),
-  );
-  const tieMat = reg.track(
-    new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#1d4ed8'),
-      roughness: 0.36,
-      metalness: 0.16,
-    }),
-  );
-  const trouserMat = reg.track(
-    new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#1e293b'),
-      roughness: 0.68,
-      metalness: 0.06,
-    }),
-  );
-  const shoeMat = reg.track(
-    new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#2c1d14'),
+      color: new THREE.Color('#8c683a'),
       roughness: 0.34,
-      metalness: 0.14,
-    }),
-  );
-  const beltMat = reg.track(
-    new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#4a2f1d'),
-      roughness: 0.42,
-      metalness: 0.12,
-    }),
-  );
-  const steelMat = reg.track(
-    new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#cbd5e1'),
-      roughness: 0.22,
-      metalness: 0.9,
-    }),
-  );
-  const lapelPinMat = reg.track(
-    new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#e0b35e'),
-      emissive: new THREE.Color('#38bdf8'),
-      emissiveIntensity: 0.35,
-      roughness: 0.26,
       metalness: 0.85,
     }),
   );
+  const titaniumMat = reg.track(
+    new THREE.MeshStandardMaterial({
+      color: new THREE.Color('#334155'),
+      roughness: 0.3,
+      metalness: 0.82,
+    }),
+  );
+  const cobaltMat = reg.track(
+    new THREE.MeshStandardMaterial({
+      color: new THREE.Color('#1d4ed8'),
+      emissive: new THREE.Color('#1e40af'),
+      emissiveIntensity: 0.32,
+      roughness: 0.24,
+      metalness: 0.78,
+    }),
+  );
+  const statusJewelMat = reg.track(
+    new THREE.MeshStandardMaterial({
+      color: new THREE.Color('#38bdf8'),
+      emissive: new THREE.Color('#38bdf8'),
+      emissiveIntensity: 0.95,
+      roughness: 0.16,
+      metalness: 0.25,
+    }),
+  );
+  const opticalCoreMat = reg.track(
+    new THREE.MeshStandardMaterial({
+      color: new THREE.Color('#7dd3fc'),
+      emissive: new THREE.Color('#0ea5e9'),
+      emissiveIntensity: 1.05,
+      roughness: 0.15,
+      metalness: 0.2,
+    }),
+  );
+  const crystalMat = reg.track(
+    new THREE.MeshBasicMaterial({
+      color: new THREE.Color('#7dd3fc'),
+    }),
+  );
 
-  // 1. Shoes planted solidly at y = 0
-  const shoeGeo = reg.track(new THREE.BoxGeometry(0.14, 0.1, 0.28));
-  const shoeToeGeo = reg.track(new THREE.SphereGeometry(0.072, 12, 10));
-  for (const side of [-1, 1] as const) {
-    const sx = side * 0.145;
-    const shoe = new THREE.Mesh(shoeGeo, shoeMat);
-    shoe.position.set(sx, 0.05, 0.04);
-    shoe.castShadow = true;
-    group.add(shoe);
+  // 1. Stepped Machined Horological Pedestal Base (y = 0 .. 0.54)
+  const plinthPts: THREE.Vector2[] = [
+    new THREE.Vector2(0.0, 0.0),
+    new THREE.Vector2(0.41, 0.0),
+    new THREE.Vector2(0.41, 0.08),
+    new THREE.Vector2(0.35, 0.14),
+    new THREE.Vector2(0.33, 0.24),
+    new THREE.Vector2(0.27, 0.29),
+    new THREE.Vector2(0.24, 0.44),
+    new THREE.Vector2(0.26, 0.5),
+    new THREE.Vector2(0.0, 0.5),
+  ];
+  const plinthMesh = new THREE.Mesh(
+    reg.track(new THREE.LatheGeometry(plinthPts, 24)),
+    bronzeMat,
+  );
+  plinthMesh.castShadow = true;
+  plinthMesh.receiveShadow = true;
+  group.add(plinthMesh);
 
-    const toe = new THREE.Mesh(shoeToeGeo, shoeMat);
-    toe.scale.set(0.95, 0.68, 1.15);
-    toe.position.set(sx, 0.045, 0.17);
-    group.add(toe);
+  const baseBrassRing = new THREE.Mesh(
+    reg.track(new THREE.TorusGeometry(0.34, 0.028, 10, 32)),
+    brightBrassMat,
+  );
+  baseBrassRing.rotation.x = Math.PI * 0.5;
+  baseBrassRing.position.y = 0.15;
+  group.add(baseBrassRing);
+
+  const cobaltVernierRing = new THREE.Mesh(
+    reg.track(new THREE.TorusGeometry(0.295, 0.024, 10, 32)),
+    cobaltMat,
+  );
+  cobaltVernierRing.rotation.x = Math.PI * 0.5;
+  cobaltVernierRing.position.y = 0.26;
+  group.add(cobaltVernierRing);
+
+  const boltGeo = reg.track(new THREE.CylinderGeometry(0.026, 0.026, 0.055, 6));
+  for (let b = 0; b < 6; b++) {
+    const a = (b / 6) * Math.PI * 2;
+    const bolt = new THREE.Mesh(boltGeo, brightBrassMat);
+    bolt.position.set(Math.cos(a) * 0.365, 0.105, Math.sin(a) * 0.365);
+    group.add(bolt);
   }
 
-  // 2. Tailored trousers + belt
-  const legGeo = reg.track(new THREE.CylinderGeometry(0.105, 0.082, 0.9, 14));
-  for (const side of [-1, 1] as const) {
-    const leg = new THREE.Mesh(legGeo, trouserMat);
-    leg.position.set(side * 0.145, 0.54, 0.0);
-    leg.castShadow = true;
-    group.add(leg);
+  // Exposed Horizontal Brass Escapement Gear Wheel (rotates as arm slews)
+  const baseGearPivot = new THREE.Group();
+  baseGearPivot.position.y = 0.46;
+  group.add(baseGearPivot);
+
+  const gearDisc = new THREE.Mesh(
+    reg.track(new THREE.CylinderGeometry(0.265, 0.265, 0.045, 24)),
+    brassMat,
+  );
+  gearDisc.castShadow = true;
+  baseGearPivot.add(gearDisc);
+
+  const toothGeo = reg.track(new THREE.BoxGeometry(0.048, 0.042, 0.075));
+  for (let t = 0; t < 12; t++) {
+    const a = (t / 12) * Math.PI * 2;
+    const tooth = new THREE.Mesh(toothGeo, brightBrassMat);
+    tooth.position.set(Math.cos(a) * 0.285, 0, Math.sin(a) * 0.285);
+    tooth.rotation.y = -a + Math.PI * 0.5;
+    baseGearPivot.add(tooth);
   }
 
-  const hipMesh = new THREE.Mesh(
-    reg.track(new THREE.CylinderGeometry(0.24, 0.23, 0.22, 16)),
-    trouserMat,
+  // 2. Swiveling Azimuth Yoke Turret (rotates cleanly around Y; forward axis = +Z)
+  const turretYawPivot = new THREE.Group();
+  turretYawPivot.position.y = 0.52;
+  group.add(turretYawPivot);
+
+  const turretDrum = new THREE.Mesh(
+    reg.track(new THREE.CylinderGeometry(0.23, 0.25, 0.14, 24)),
+    titaniumMat,
   );
-  hipMesh.scale.set(1.08, 1.0, 0.72);
-  hipMesh.position.set(0, 1.02, 0);
-  hipMesh.castShadow = true;
-  group.add(hipMesh);
+  turretDrum.position.y = 0.07;
+  turretDrum.castShadow = true;
+  turretYawPivot.add(turretDrum);
 
-  const beltMesh = new THREE.Mesh(
-    reg.track(new THREE.CylinderGeometry(0.248, 0.246, 0.065, 16)),
-    beltMat,
+  const statusCollar = new THREE.Mesh(
+    reg.track(new THREE.TorusGeometry(0.242, 0.02, 8, 28)),
+    statusJewelMat,
   );
-  beltMesh.scale.set(1.09, 1.0, 0.74);
-  beltMesh.position.set(0, 1.11, 0);
-  group.add(beltMesh);
+  statusCollar.rotation.x = Math.PI * 0.5;
+  statusCollar.position.y = 0.14;
+  turretYawPivot.add(statusCollar);
 
-  const buckle = new THREE.Mesh(
-    reg.track(new THREE.BoxGeometry(0.075, 0.068, 0.03)),
-    lapelPinMat,
-  );
-  buckle.position.set(0, 1.11, 0.185);
-  group.add(buckle);
-
-  // 3. Articulated Upper Torso Pivot (leans forward intently during Hotspot Skew)
-  const torsoPivot = new THREE.Group();
-  torsoPivot.position.set(0, 1.12, 0);
-  group.add(torsoPivot);
-
-  // Ivory dress shirt core
-  const shirtCore = new THREE.Mesh(
-    reg.track(new THREE.CylinderGeometry(0.255, 0.23, 0.6, 16)),
-    shirtMat,
-  );
-  shirtCore.scale.set(1.08, 1.0, 0.68);
-  shirtCore.position.set(0, 0.31, 0);
-  shirtCore.castShadow = true;
-  torsoPivot.add(shirtCore);
-
-  // Sleek slate-blue architectural vest (back + sculpted open-V front panels)
-  const vestBack = new THREE.Mesh(
-    reg.track(
-      new THREE.CylinderGeometry(
-        0.268,
-        0.242,
-        0.57,
-        16,
-        1,
-        false,
-        Math.PI * 0.24,
-        Math.PI * 1.52,
-      ),
-    ),
-    vestMat,
-  );
-  vestBack.scale.set(1.12, 1.0, 0.74);
-  vestBack.position.set(0, 0.3, 0);
-  vestBack.castShadow = true;
-  torsoPivot.add(vestBack);
-
-  // Lower vest button front wrap
-  const vestLowerFront = new THREE.Mesh(
-    reg.track(new THREE.CylinderGeometry(0.256, 0.244, 0.24, 16)),
-    vestMat,
-  );
-  vestLowerFront.scale.set(1.11, 1.0, 0.74);
-  vestLowerFront.position.set(0, 0.13, 0.004);
-  torsoPivot.add(vestLowerFront);
-
-  // Sculpted vest shoulder straps framing the ivory shirt collar cleanly
-  const strapGeo = reg.track(new THREE.BoxGeometry(0.12, 0.06, 0.34));
+  const cheekGeo = reg.track(new THREE.BoxGeometry(0.064, 0.48, 0.3));
+  const cheekTrimGeo = reg.track(new THREE.BoxGeometry(0.022, 0.44, 0.22));
   for (const side of [-1, 1] as const) {
-    const strap = new THREE.Mesh(strapGeo, vestMat);
-    strap.position.set(side * 0.21, 0.59, 0.0);
-    strap.rotation.z = side * -0.14;
-    torsoPivot.add(strap);
+    const cheek = new THREE.Mesh(cheekGeo, titaniumMat);
+    cheek.position.set(side * 0.165, 0.34, 0.0);
+    cheek.castShadow = true;
+    turretYawPivot.add(cheek);
+
+    const trim = new THREE.Mesh(cheekTrimGeo, brassMat);
+    trim.position.set(side * 0.205, 0.34, 0.0);
+    turretYawPivot.add(trim);
   }
 
-  // Sculpted vest lapels framing ivory dress shirt + cobalt tie
-  const lapelGeo = reg.track(new THREE.BoxGeometry(0.125, 0.34, 0.055));
+  const axle = new THREE.Mesh(
+    reg.track(new THREE.CylinderGeometry(0.056, 0.056, 0.48, 16)),
+    cobaltMat,
+  );
+  axle.rotation.z = Math.PI * 0.5;
+  axle.position.y = 0.5;
+  turretYawPivot.add(axle);
+
+  const endCapGeo = reg.track(new THREE.CylinderGeometry(0.072, 0.082, 0.048, 16));
   for (const side of [-1, 1] as const) {
-    const lapel = new THREE.Mesh(lapelGeo, vestTrimMat);
-    lapel.position.set(side * 0.125, 0.42, 0.168);
-    lapel.rotation.z = side * -0.26;
-    lapel.rotation.y = side * 0.22;
-    torsoPivot.add(lapel);
+    const cap = new THREE.Mesh(endCapGeo, brightBrassMat);
+    cap.rotation.z = Math.PI * 0.5;
+    cap.position.set(side * 0.248, 0.5, 0);
+    turretYawPivot.add(cap);
   }
 
-  // Deep cobalt architectural tie peeking cleanly inside V-neck
-  const tieKnot = new THREE.Mesh(
-    reg.track(new THREE.BoxGeometry(0.062, 0.062, 0.036)),
-    tieMat,
+  // Rear Machined Horological Counterweight Barrel
+  const counterArm = new THREE.Mesh(
+    reg.track(new THREE.BoxGeometry(0.16, 0.11, 0.26)),
+    bronzeMat,
   );
-  tieKnot.position.set(0, 0.54, 0.184);
-  tieKnot.rotation.z = Math.PI * 0.25;
-  torsoPivot.add(tieKnot);
+  counterArm.position.set(0, 0.38, -0.2);
+  turretYawPivot.add(counterArm);
 
-  const tieBlade = new THREE.Mesh(
-    reg.track(new THREE.CylinderGeometry(0.026, 0.044, 0.29, 6)),
-    tieMat,
+  const counterWeight = new THREE.Mesh(
+    reg.track(new THREE.CylinderGeometry(0.125, 0.115, 0.22, 18)),
+    brassMat,
   );
-  tieBlade.scale.set(1.0, 1.0, 0.35);
-  tieBlade.position.set(0, 0.38, 0.184);
-  torsoPivot.add(tieBlade);
+  counterWeight.rotation.x = Math.PI * 0.5;
+  counterWeight.position.set(0, 0.38, -0.34);
+  counterWeight.castShadow = true;
+  turretYawPivot.add(counterWeight);
 
-  // Folded ivory shirt collar
-  const collarGeo = reg.track(new THREE.BoxGeometry(0.11, 0.085, 0.03));
-  for (const side of [-1, 1] as const) {
-    const collar = new THREE.Mesh(collarGeo, shirtMat);
-    collar.position.set(side * 0.072, 0.59, 0.155);
-    collar.rotation.z = side * -0.34;
-    collar.rotation.y = side * 0.38;
-    torsoPivot.add(collar);
+  const counterBand = new THREE.Mesh(
+    reg.track(new THREE.TorusGeometry(0.124, 0.016, 8, 24)),
+    cobaltMat,
+  );
+  counterBand.position.set(0, 0.38, -0.34);
+  turretYawPivot.add(counterBand);
+
+  // Side-Mounted Spinning Horological Balance Wheel (Tourbillon Signature)
+  const balanceWheelPivot = new THREE.Group();
+  balanceWheelPivot.position.set(-0.275, 0.5, 0.0);
+  turretYawPivot.add(balanceWheelPivot);
+
+  const balanceRim = new THREE.Mesh(
+    reg.track(new THREE.TorusGeometry(0.165, 0.02, 8, 28)),
+    brightBrassMat,
+  );
+  balanceRim.rotation.y = Math.PI * 0.5;
+  balanceWheelPivot.add(balanceRim);
+
+  const spokeGeo = reg.track(new THREE.BoxGeometry(0.014, 0.31, 0.018));
+  for (let s = 0; s < 2; s++) {
+    const spoke = new THREE.Mesh(spokeGeo, brassMat);
+    spoke.rotation.x = (s * Math.PI) / 2;
+    balanceWheelPivot.add(spoke);
   }
 
-  // Illuminated brass Hydra PG Architect badge on chest
-  const badge = new THREE.Mesh(
-    reg.track(new THREE.BoxGeometry(0.085, 0.055, 0.018)),
-    lapelPinMat,
+  const balanceJewel = new THREE.Mesh(
+    reg.track(new THREE.OctahedronGeometry(0.042, 0)),
+    statusJewelMat,
   );
-  badge.position.set(0.155, 0.41, 0.198);
-  badge.rotation.y = 0.24;
-  torsoPivot.add(badge);
+  balanceWheelPivot.add(balanceJewel);
 
-  // 4. Sculpted Articulated Arms (Left arm on +X reaches over Console; Right arm on -X gestures to Astrolabe)
-  const shoulderCapGeo = reg.track(new THREE.SphereGeometry(0.086, 12, 10));
-  const upperArmGeo = reg.track(new THREE.CylinderGeometry(0.07, 0.064, 0.3, 12));
-  const cuffGeo = reg.track(new THREE.TorusGeometry(0.064, 0.014, 6, 14));
-  const forearmGeo = reg.track(new THREE.CylinderGeometry(0.054, 0.046, 0.26, 12));
-  const palmGeo = reg.track(new THREE.SphereGeometry(0.056, 12, 10));
-  const fingerGeo = reg.track(new THREE.BoxGeometry(0.076, 0.09, 0.028));
-  const thumbGeo = reg.track(new THREE.CapsuleGeometry(0.015, 0.035, 4, 8));
+  // 3. Lower Articulated Truss Boom (length = 1.08m)
+  const shoulderPitchPivot = new THREE.Group();
+  shoulderPitchPivot.position.set(0, 0.5, 0);
+  turretYawPivot.add(shoulderPitchPivot);
 
-  const buildArm = (side: -1 | 1) => {
-    const shoulderPivot = new THREE.Group();
-    shoulderPivot.position.set(side * 0.33, 0.54, 0.0);
-    torsoPivot.add(shoulderPivot);
+  const lowerRailGeo = reg.track(new THREE.CylinderGeometry(0.032, 0.038, 1.08, 12));
+  for (const side of [-1, 1] as const) {
+    const rail = new THREE.Mesh(lowerRailGeo, brassMat);
+    rail.position.set(side * 0.088, 0.54, 0);
+    rail.castShadow = true;
+    shoulderPitchPivot.add(rail);
+  }
 
-    const cap = new THREE.Mesh(shoulderCapGeo, shirtMat);
-    shoulderPivot.add(cap);
+  const braceGeo = reg.track(new THREE.BoxGeometry(0.24, 0.056, 0.092));
+  for (const by of [0.24, 0.56, 0.86]) {
+    const brace = new THREE.Mesh(braceGeo, cobaltMat);
+    brace.position.set(0, by, 0);
+    shoulderPitchPivot.add(brace);
+  }
 
-    const upper = new THREE.Mesh(upperArmGeo, shirtMat);
-    upper.position.set(0, -0.15, 0);
-    upper.castShadow = true;
-    shoulderPivot.add(upper);
+  const lowerWaveguide = new THREE.Mesh(
+    reg.track(new THREE.CylinderGeometry(0.024, 0.024, 0.96, 10)),
+    opticalCoreMat,
+  );
+  lowerWaveguide.position.set(0, 0.54, 0);
+  shoulderPitchPivot.add(lowerWaveguide);
 
-    const cuff = new THREE.Mesh(cuffGeo, shirtMat);
-    cuff.rotation.x = Math.PI * 0.5;
-    cuff.position.set(0, -0.29, 0);
-    shoulderPivot.add(cuff);
+  // Mid-Elbow Horological Brass Gear Housing
+  const elbowDrum = new THREE.Mesh(
+    reg.track(new THREE.CylinderGeometry(0.132, 0.132, 0.28, 20)),
+    bronzeMat,
+  );
+  elbowDrum.rotation.z = Math.PI * 0.5;
+  elbowDrum.position.set(0, 1.08, 0);
+  elbowDrum.castShadow = true;
+  shoulderPitchPivot.add(elbowDrum);
 
-    const elbowPivot = new THREE.Group();
-    elbowPivot.position.set(0, -0.3, 0);
-    shoulderPivot.add(elbowPivot);
+  const elbowRimLeft = new THREE.Mesh(
+    reg.track(new THREE.TorusGeometry(0.135, 0.018, 8, 24)),
+    brightBrassMat,
+  );
+  elbowRimLeft.rotation.y = Math.PI * 0.5;
+  elbowRimLeft.position.set(-0.14, 1.08, 0);
+  shoulderPitchPivot.add(elbowRimLeft);
 
-    const forearm = new THREE.Mesh(forearmGeo, skinMat);
-    forearm.position.set(0, -0.13, 0);
-    forearm.castShadow = true;
-    elbowPivot.add(forearm);
+  const elbowGearPivot = new THREE.Group();
+  elbowGearPivot.position.set(0.165, 1.08, 0);
+  shoulderPitchPivot.add(elbowGearPivot);
 
-    if (side === 1) {
-      const watch = new THREE.Mesh(
-        reg.track(new THREE.TorusGeometry(0.049, 0.01, 6, 14)),
-        steelMat,
-      );
-      watch.rotation.x = Math.PI * 0.5;
-      watch.position.set(0, -0.22, 0);
-      elbowPivot.add(watch);
-    }
+  const elbowGearDisc = new THREE.Mesh(
+    reg.track(new THREE.CylinderGeometry(0.135, 0.135, 0.032, 18)),
+    brightBrassMat,
+  );
+  elbowGearDisc.rotation.z = Math.PI * 0.5;
+  elbowGearPivot.add(elbowGearDisc);
 
-    const palm = new THREE.Mesh(palmGeo, skinMat);
-    palm.scale.set(0.95, 1.05, 0.65);
-    palm.position.set(0, -0.28, 0.01);
-    elbowPivot.add(palm);
+  const elbowToothGeo = reg.track(new THREE.BoxGeometry(0.03, 0.044, 0.034));
+  for (let t = 0; t < 10; t++) {
+    const a = (t / 10) * Math.PI * 2;
+    const et = new THREE.Mesh(elbowToothGeo, brassMat);
+    et.position.set(0, Math.cos(a) * 0.148, Math.sin(a) * 0.148);
+    et.rotation.x = a;
+    elbowGearPivot.add(et);
+  }
 
-    const fingers = new THREE.Mesh(fingerGeo, skinMat);
-    fingers.position.set(0, -0.34, 0.02);
-    fingers.rotation.x = 0.25;
-    elbowPivot.add(fingers);
+  const elbowJewel = new THREE.Mesh(
+    reg.track(new THREE.SphereGeometry(0.042, 10, 8)),
+    statusJewelMat,
+  );
+  elbowJewel.position.set(0.025, 0, 0);
+  elbowGearPivot.add(elbowJewel);
 
-    const thumb = new THREE.Mesh(thumbGeo, skinMat);
-    thumb.position.set(-side * 0.045, -0.29, 0.03);
-    thumb.rotation.z = side * 0.55;
-    elbowPivot.add(thumb);
+  // 4. Articulated Upper Caliper Arm (sits cleanly ABOVE console top!)
+  const elbowPitchPivot = new THREE.Group();
+  elbowPitchPivot.position.set(0, 1.08, 0);
+  shoulderPitchPivot.add(elbowPitchPivot);
 
-    return { shoulderPivot, elbowPivot };
+  const upperBarrel = new THREE.Mesh(
+    reg.track(new THREE.CylinderGeometry(0.046, 0.068, 0.72, 16)),
+    titaniumMat,
+  );
+  upperBarrel.position.set(0, 0.36, 0);
+  upperBarrel.castShadow = true;
+  elbowPitchPivot.add(upperBarrel);
+
+  const upperRailGeo = reg.track(new THREE.CylinderGeometry(0.02, 0.025, 0.76, 10));
+  for (const side of [-1, 1] as const) {
+    const uRail = new THREE.Mesh(upperRailGeo, brightBrassMat);
+    uRail.position.set(side * 0.072, 0.38, 0);
+    elbowPitchPivot.add(uRail);
+  }
+
+  for (const vy of [0.22, 0.46, 0.66]) {
+    const band = new THREE.Mesh(
+      reg.track(new THREE.TorusGeometry(0.084, 0.015, 8, 22)),
+      vy === 0.46 ? cobaltMat : brassMat,
+    );
+    band.rotation.x = Math.PI * 0.5;
+    band.position.set(0, vy, 0);
+    elbowPitchPivot.add(band);
+  }
+
+  // 5. Precision Horological Vernier Caliper Head
+  const caliperCollar = new THREE.Mesh(
+    reg.track(new THREE.CylinderGeometry(0.132, 0.105, 0.14, 20)),
+    brassMat,
+  );
+  caliperCollar.position.set(0, 0.76, 0);
+  caliperCollar.castShadow = true;
+  elbowPitchPivot.add(caliperCollar);
+
+  const emitterGimbalOuter = new THREE.Mesh(
+    reg.track(new THREE.TorusGeometry(0.178, 0.015, 8, 28)),
+    brightBrassMat,
+  );
+  emitterGimbalOuter.position.set(0, 0.89, 0);
+  elbowPitchPivot.add(emitterGimbalOuter);
+
+  const emitterGimbalInner = new THREE.Mesh(
+    reg.track(new THREE.TorusGeometry(0.132, 0.012, 8, 24)),
+    cobaltMat,
+  );
+  emitterGimbalInner.position.set(0, 0.89, 0);
+  emitterGimbalInner.rotation.y = Math.PI * 0.5;
+  elbowPitchPivot.add(emitterGimbalInner);
+
+  const sapphireCrystal = new THREE.Mesh(
+    reg.track(new THREE.OctahedronGeometry(0.086, 1)),
+    crystalMat,
+  );
+  sapphireCrystal.scale.set(0.85, 1.35, 0.85);
+  sapphireCrystal.position.set(0, 0.89, 0);
+  elbowPitchPivot.add(sapphireCrystal);
+
+  const jawOuterGeo = reg.track(new THREE.BoxGeometry(0.044, 0.34, 0.068));
+  const jawTipGeo = reg.track(new THREE.ConeGeometry(0.036, 0.16, 4));
+  const jawRailGeo = reg.track(new THREE.BoxGeometry(0.018, 0.28, 0.024));
+
+  const buildCaliperJaw = (side: -1 | 1): THREE.Group => {
+    const jawPivot = new THREE.Group();
+    jawPivot.position.set(side * 0.118, 0.79, 0);
+    elbowPitchPivot.add(jawPivot);
+
+    const blade = new THREE.Mesh(jawOuterGeo, brightBrassMat);
+    blade.position.set(side * 0.02, 0.16, 0);
+    blade.rotation.z = side * 0.12;
+    blade.castShadow = true;
+    jawPivot.add(blade);
+
+    const tip = new THREE.Mesh(jawTipGeo, cobaltMat);
+    tip.position.set(side * -0.01, 0.37, 0);
+    tip.rotation.z = side * 0.38;
+    jawPivot.add(tip);
+
+    const innerGlowRail = new THREE.Mesh(jawRailGeo, opticalCoreMat);
+    innerGlowRail.position.set(side * -0.012, 0.18, 0);
+    innerGlowRail.rotation.z = side * 0.12;
+    jawPivot.add(innerGlowRail);
+
+    return jawPivot;
   };
 
-  const leftArm = buildArm(1);
-  const rightArm = buildArm(-1);
+  const jawLeftPivot = buildCaliperJaw(-1);
+  const jawRightPivot = buildCaliperJaw(1);
 
-  // 5. Sculpted Expressive Head (100% Open Bright Smiling Face, 3D Eyes + Catchlights, Thin Steel Glasses, Back-Tilted Hair)
-  const headPivot = new THREE.Group();
-  headPivot.position.set(0, 0.64, 0.0);
-  torsoPivot.add(headPivot);
-
-  const neck = new THREE.Mesh(
-    reg.track(new THREE.CylinderGeometry(0.076, 0.088, 0.16, 14)),
-    skinMat,
-  );
-  neck.position.set(0, 0.05, 0);
-  headPivot.add(neck);
-
-  // Head cranium centered at y = 0.26
-  const headCenterY = 0.26;
-  const cranium = new THREE.Mesh(
-    reg.track(new THREE.SphereGeometry(0.225, 24, 20)),
-    skinMat,
-  );
-  cranium.scale.set(0.94, 1.08, 0.96);
-  cranium.position.set(0, headCenterY, 0);
-  cranium.castShadow = true;
-  headPivot.add(cranium);
-
-  // Ears
-  const earGeo = reg.track(new THREE.SphereGeometry(0.044, 10, 8));
-  for (const side of [-1, 1] as const) {
-    const ear = new THREE.Mesh(earGeo, noseSkinMat);
-    ear.scale.set(0.42, 1.05, 0.72);
-    ear.position.set(side * 0.205, headCenterY - 0.01, -0.015);
-    headPivot.add(ear);
-  }
-
-  // Soft warm rosy cheek highlights
-  const cheekGeo = reg.track(new THREE.SphereGeometry(0.036, 10, 8));
-  for (const side of [-1, 1] as const) {
-    const cheek = new THREE.Mesh(cheekGeo, cheekMat);
-    cheek.scale.set(1.25, 0.72, 0.35);
-    cheek.position.set(side * 0.112, headCenterY - 0.045, 0.184);
-    headPivot.add(cheek);
-  }
-
-  // Distinct 3D Eyes: white sclera + deep iris + dark pupil + bright white catchlight
-  const scleraMat = reg.track(
-    new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#ffffff'),
-      emissive: new THREE.Color('#ffffff'),
-      emissiveIntensity: 0.22,
-      roughness: 0.2,
-      metalness: 0.0,
-    }),
-  );
-  const irisMat = reg.track(
-    new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#1d3557'),
-      roughness: 0.22,
-      metalness: 0.08,
-    }),
-  );
-  const pupilMat = reg.track(
-    new THREE.MeshBasicMaterial({ color: new THREE.Color('#090d16') }),
-  );
-  const catchlightMat = reg.track(
-    new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffffff') }),
-  );
-
-  const scleraGeo = reg.track(new THREE.SphereGeometry(0.036, 14, 12));
-  const irisGeo = reg.track(new THREE.SphereGeometry(0.022, 12, 10));
-  const pupilGeo = reg.track(new THREE.SphereGeometry(0.012, 10, 8));
-  const catchGeo = reg.track(new THREE.SphereGeometry(0.0085, 8, 8));
-
-  for (const side of [-1, 1] as const) {
-    const ex = side * 0.076;
-    const ey = headCenterY + 0.024;
-
-    const sclera = new THREE.Mesh(scleraGeo, scleraMat);
-    sclera.position.set(ex, ey, 0.178);
-    headPivot.add(sclera);
-
-    const iris = new THREE.Mesh(irisGeo, irisMat);
-    iris.position.set(ex, ey, 0.197);
-    headPivot.add(iris);
-
-    const pupil = new THREE.Mesh(pupilGeo, pupilMat);
-    pupil.position.set(ex, ey, 0.208);
-    headPivot.add(pupil);
-
-    const catchlight = new THREE.Mesh(catchGeo, catchlightMat);
-    catchlight.position.set(ex + 0.009, ey + 0.009, 0.215);
-    headPivot.add(catchlight);
-  }
-
-  // Arched 3D Eyebrows (expressive, completely open above glasses)
-  const browGeo = reg.track(
-    new THREE.TorusGeometry(0.044, 0.0095, 6, 14, Math.PI * 0.64),
-  );
-  const browLeft = new THREE.Mesh(browGeo, hairMat);
-  browLeft.position.set(0.076, headCenterY + 0.078, 0.198);
-  browLeft.rotation.z = 0.42;
-  headPivot.add(browLeft);
-
-  const browRight = new THREE.Mesh(browGeo, hairMat);
-  browRight.position.set(-0.076, headCenterY + 0.078, 0.198);
-  browRight.rotation.z = 0.66;
-  headPivot.add(browRight);
-
-  // Thin Steel Architectural Glasses (frames sit cleanly at z = +0.238 in front of eyes)
-  const frameGeo = reg.track(new THREE.TorusGeometry(0.053, 0.0052, 8, 22));
-  const lensMat = reg.track(
-    new THREE.MeshBasicMaterial({
-      color: new THREE.Color('#e0f2fe'),
-      transparent: true,
-      opacity: 0.14,
-      depthWrite: false,
-    }),
-  );
-  const lensGeo = reg.track(new THREE.CircleGeometry(0.049, 18));
-  const templeGeo = reg.track(new THREE.BoxGeometry(0.006, 0.007, 0.24));
-
-  for (const side of [-1, 1] as const) {
-    const gx = side * 0.078;
-    const gy = headCenterY + 0.024;
-    const rim = new THREE.Mesh(frameGeo, steelMat);
-    rim.scale.set(1.12, 0.86, 1.0);
-    rim.position.set(gx, gy, 0.238);
-    headPivot.add(rim);
-
-    const lens = new THREE.Mesh(lensGeo, lensMat);
-    lens.scale.set(1.1, 0.84, 1.0);
-    lens.position.set(gx, gy, 0.237);
-    headPivot.add(lens);
-
-    const temple = new THREE.Mesh(templeGeo, steelMat);
-    temple.position.set(side * 0.145, gy + 0.006, 0.115);
-    temple.rotation.y = side * -0.22;
-    headPivot.add(temple);
-  }
-
-  const noseBridge = new THREE.Mesh(
-    reg.track(new THREE.BoxGeometry(0.046, 0.007, 0.007)),
-    steelMat,
-  );
-  noseBridge.position.set(0, headCenterY + 0.032, 0.241);
-  headPivot.add(noseBridge);
-
-  // Sculpted 3D Nose
-  const nose = new THREE.Mesh(
-    reg.track(new THREE.CapsuleGeometry(0.017, 0.036, 6, 10)),
-    noseSkinMat,
-  );
-  nose.position.set(0, headCenterY - 0.024, 0.218);
-  nose.rotation.x = -0.24;
-  headPivot.add(nose);
-
-  // Warm Open Smiling Mouth (curves upward into bright confident smile)
-  const smileMat = reg.track(
-    new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#b65d50'),
-      roughness: 0.42,
-      metalness: 0.0,
-    }),
-  );
-  const smileArc = new THREE.Mesh(
-    reg.track(new THREE.TorusGeometry(0.046, 0.0095, 8, 16, Math.PI * 0.7)),
-    smileMat,
-  );
-  smileArc.position.set(0, headCenterY - 0.056, 0.204);
-  smileArc.rotation.z = Math.PI + 0.47;
-  headPivot.add(smileArc);
-
-  const teethSmile = new THREE.Mesh(
-    reg.track(new THREE.BoxGeometry(0.048, 0.012, 0.012)),
-    shirtMat,
-  );
-  teethSmile.position.set(0, headCenterY - 0.094, 0.205);
-  headPivot.add(teethSmile);
-
-  // Back-Tilted Sculpted Hair (thetaLength <= 0.45 * PI, rotation.x = -0.62, z = -0.068 -> NEVER covers face!)
-  const hairCrown = new THREE.Mesh(
-    reg.track(
-      new THREE.SphereGeometry(0.244, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.44),
-    ),
-    hairMat,
-  );
-  hairCrown.scale.set(0.98, 1.05, 1.0);
-  hairCrown.rotation.x = -0.62;
-  hairCrown.position.set(0, headCenterY + 0.04, -0.068);
-  hairCrown.castShadow = true;
-  headPivot.add(hairCrown);
-
-  const hairBack = new THREE.Mesh(
-    reg.track(
-      new THREE.SphereGeometry(0.222, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.48),
-    ),
-    hairMat,
-  );
-  hairBack.rotation.x = -1.38;
-  hairBack.position.set(0, headCenterY - 0.025, -0.092);
-  headPivot.add(hairBack);
-
-  // Swept architectural top hair crest strictly high on crown (well above forehead)
-  const hairCrest = new THREE.Mesh(
-    reg.track(new THREE.SphereGeometry(0.11, 14, 10)),
-    hairMat,
-  );
-  hairCrest.scale.set(1.45, 0.45, 0.92);
-  hairCrest.position.set(-0.02, headCenterY + 0.222, 0.005);
-  hairCrest.rotation.x = -0.34;
-  hairCrest.rotation.z = 0.14;
-  headPivot.add(hairCrest);
-
-  // Neat side tapers strictly behind ears/temples (z = -0.05)
-  const sideHairGeo = reg.track(new THREE.BoxGeometry(0.042, 0.13, 0.11));
-  for (const side of [-1, 1] as const) {
-    const sideHair = new THREE.Mesh(sideHairGeo, hairMat);
-    sideHair.position.set(side * 0.2, headCenterY + 0.04, -0.058);
-    headPivot.add(sideHair);
-  }
+  const beamOriginNode = new THREE.Object3D();
+  beamOriginNode.position.set(0, 0.96, 0);
+  elbowPitchPivot.add(beamOriginNode);
 
   tagHeroTree(group);
+  emitterGimbalOuter.userData.tvtIgnoreSightline = true;
+  emitterGimbalInner.userData.tvtIgnoreSightline = true;
 
   return {
     group,
-    torsoPivot,
-    headPivot,
-    leftShoulderPivot: leftArm.shoulderPivot,
-    leftElbowPivot: leftArm.elbowPivot,
-    rightShoulderPivot: rightArm.shoulderPivot,
-    rightElbowPivot: rightArm.elbowPivot,
-    browLeft,
-    browRight,
-    lapelPinMat,
+    baseGearPivot,
+    turretYawPivot,
+    balanceWheelPivot,
+    shoulderPitchPivot,
+    elbowGearPivot,
+    elbowPitchPivot,
+    jawLeftPivot,
+    jawRightPivot,
+    emitterGimbalOuter,
+    emitterGimbalInner,
+    beamOriginNode,
+    statusJewelMat,
+    opticalCoreMat,
+    crystalMat,
+  };
+}
+
+// ============================================================================
+// SECONDARY NON-HUMAN ACTOR:
+// Autonomous Magnetic MVCC Autovacuum Sweeper Drone (2 sleek brass/cyan hover rings)
+// ============================================================================
+interface AutovacuumSweeperDroneParts {
+  readonly group: THREE.Group;
+  readonly outerRotor: THREE.Group;
+  readonly innerPlasmaRing: THREE.Mesh;
+  readonly innerPlasmaMat: THREE.MeshBasicMaterial;
+  readonly sensorEyeMat: THREE.MeshBasicMaterial;
+  readonly scanCurtain: THREE.Mesh;
+  readonly scanCurtainMat: THREE.MeshBasicMaterial;
+}
+
+function buildAutovacuumSweeperDrone(
+  reg: DisposableRegistry,
+  droneIndex: number,
+): AutovacuumSweeperDroneParts {
+  const group = new THREE.Group();
+  group.name = `AutovacuumSweeperDrone_${droneIndex}`;
+
+  const brassMat = reg.track(
+    new THREE.MeshStandardMaterial({
+      color: new THREE.Color('#ddb464'),
+      roughness: 0.24,
+      metalness: 0.92,
+    }),
+  );
+  const titaniumMat = reg.track(
+    new THREE.MeshStandardMaterial({
+      color: new THREE.Color('#2d3c52'),
+      roughness: 0.32,
+      metalness: 0.82,
+    }),
+  );
+  const cobaltMat = reg.track(
+    new THREE.MeshStandardMaterial({
+      color: new THREE.Color('#1d4ed8'),
+      emissive: new THREE.Color('#0284c7'),
+      emissiveIntensity: 0.4,
+      roughness: 0.24,
+      metalness: 0.78,
+    }),
+  );
+  const innerPlasmaMat = reg.track(
+    new THREE.MeshBasicMaterial({
+      color: new THREE.Color('#38bdf8'),
+    }),
+  );
+  const sensorEyeMat = reg.track(
+    new THREE.MeshBasicMaterial({
+      color: new THREE.Color('#7dd3fc'),
+    }),
+  );
+  const scanCurtainMat = reg.track(
+    new THREE.MeshBasicMaterial({
+      color: new THREE.Color('#22d3ee'),
+      transparent: true,
+      opacity: 0.22,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+  );
+
+  const outerRotor = new THREE.Group();
+  group.add(outerRotor);
+
+  const hoverRing = new THREE.Mesh(
+    reg.track(new THREE.TorusGeometry(0.45, 0.056, 12, 32)),
+    brassMat,
+  );
+  hoverRing.rotation.x = Math.PI * 0.5;
+  hoverRing.castShadow = true;
+  outerRotor.add(hoverRing);
+
+  const upperTrim = new THREE.Mesh(
+    reg.track(new THREE.TorusGeometry(0.39, 0.022, 8, 28)),
+    titaniumMat,
+  );
+  upperTrim.rotation.x = Math.PI * 0.5;
+  upperTrim.position.y = 0.052;
+  outerRotor.add(upperTrim);
+
+  const podGeo = reg.track(new THREE.BoxGeometry(0.11, 0.14, 0.19));
+  const emitterTipGeo = reg.track(new THREE.SphereGeometry(0.038, 10, 8));
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * Math.PI * 2;
+    const pod = new THREE.Mesh(podGeo, cobaltMat);
+    pod.position.set(Math.cos(a) * 0.46, 0.01, Math.sin(a) * 0.46);
+    pod.rotation.y = -a + Math.PI * 0.5;
+    outerRotor.add(pod);
+
+    const tip = new THREE.Mesh(emitterTipGeo, innerPlasmaMat);
+    tip.position.set(Math.cos(a) * 0.54, 0.01, Math.sin(a) * 0.54);
+    outerRotor.add(tip);
+  }
+
+  const innerPlasmaRing = new THREE.Mesh(
+    reg.track(new THREE.TorusGeometry(0.305, 0.034, 10, 28)),
+    innerPlasmaMat,
+  );
+  innerPlasmaRing.rotation.x = Math.PI * 0.5;
+  group.add(innerPlasmaRing);
+
+  const coreBody = new THREE.Mesh(
+    reg.track(new THREE.CylinderGeometry(0.16, 0.19, 0.14, 18)),
+    titaniumMat,
+  );
+  coreBody.position.y = 0.02;
+  group.add(coreBody);
+
+  const topDome = new THREE.Mesh(
+    reg.track(new THREE.SphereGeometry(0.155, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55)),
+    brassMat,
+  );
+  topDome.position.y = 0.08;
+  group.add(topDome);
+
+  const sensorEye = new THREE.Mesh(
+    reg.track(new THREE.OctahedronGeometry(0.075, 1)),
+    sensorEyeMat,
+  );
+  sensorEye.position.y = 0.24;
+  group.add(sensorEye);
+
+  const spire = new THREE.Mesh(
+    reg.track(new THREE.ConeGeometry(0.095, 0.26, 12)),
+    brassMat,
+  );
+  spire.rotation.x = Math.PI;
+  spire.position.y = -0.17;
+  group.add(spire);
+
+  const finGeo = reg.track(new THREE.BoxGeometry(0.032, 0.22, 0.16));
+  for (const side of [-1, 1] as const) {
+    const fin = new THREE.Mesh(finGeo, brassMat);
+    fin.position.set(side * 0.26, -0.11, 0);
+    fin.rotation.z = side * -0.25;
+    group.add(fin);
+  }
+
+  const scanCurtain = new THREE.Mesh(
+    reg.track(new THREE.CylinderGeometry(0.24, 0.54, 0.92, 20, 1, true)),
+    scanCurtainMat,
+  );
+  scanCurtain.position.y = -0.58;
+  group.add(scanCurtain);
+
+  tagHeroTree(group);
+  scanCurtain.userData.tvtIgnoreSightline = true;
+
+  return {
+    group,
+    outerRotor,
+    innerPlasmaRing,
+    innerPlasmaMat,
+    sensorEyeMat,
+    scanCurtain,
+    scanCurtainMat,
   };
 }
 
@@ -1050,10 +1108,10 @@ export function createLivingShardActors(
   _isSwiftShader: boolean,
 ): LivingShardActorsRig {
   const root = new THREE.Group();
-  root.name = 'HydraLivingWorldActors';
+  root.name = 'HydraHorologicalAutomataActors';
 
   // -------------------------------------------------------------------------
-  // 1. Stepped Limestone & Brass Architect Command Dais + DBA + Router Console
+  // 1. Stepped Limestone & Brass Command Dais + Brass Shard-Splitter Arm + Router Console
   // -------------------------------------------------------------------------
   const daisGroup = new THREE.Group();
   daisGroup.position.set(DAIS_WORLD_X, DAIS_WORLD_Y, DAIS_WORLD_Z);
@@ -1081,7 +1139,7 @@ export function createLivingShardActors(
   );
 
   const daisBase = new THREE.Mesh(
-    reg.track(new THREE.BoxGeometry(2.14, 0.08, 1.32)),
+    reg.track(new THREE.BoxGeometry(2.38, 0.08, 1.38)),
     daisStoneMat,
   );
   daisBase.position.set(0, 0.04, 0);
@@ -1090,32 +1148,196 @@ export function createLivingShardActors(
   daisGroup.add(daisBase);
 
   const daisTrim = new THREE.Mesh(
-    reg.track(new THREE.BoxGeometry(2.2, 0.032, 1.38)),
+    reg.track(new THREE.BoxGeometry(2.44, 0.032, 1.44)),
     daisBrassMat,
   );
   daisTrim.position.set(0, 0.02, 0);
   daisGroup.add(daisTrim);
 
   const daisFrontLight = new THREE.Mesh(
-    reg.track(new THREE.BoxGeometry(1.94, 0.022, 0.03)),
+    reg.track(new THREE.BoxGeometry(2.18, 0.022, 0.03)),
     daisAccentMat,
   );
-  daisFrontLight.position.set(0, 0.068, 0.67);
+  daisFrontLight.position.set(0, 0.068, 0.7);
   daisGroup.add(daisFrontLight);
+
+  // Twin horizontal brass & sapphire telemetry conduit pipes linking Router Console -> Brass Shard-Splitter Arm
+  const conduitPipeGeo = reg.track(new THREE.CylinderGeometry(0.022, 0.022, 0.76, 10));
+  conduitPipeGeo.rotateZ(Math.PI * 0.5);
+  for (const cz of [-0.06, 0.1]) {
+    const pipe = new THREE.Mesh(conduitPipeGeo, daisBrassMat);
+    pipe.position.set(-0.02, 0.105, cz);
+    daisGroup.add(pipe);
+  }
+  const conduitFiberGeo = reg.track(new THREE.CylinderGeometry(0.014, 0.014, 0.76, 8));
+  conduitFiberGeo.rotateZ(Math.PI * 0.5);
+  const conduitFiber = new THREE.Mesh(conduitFiberGeo, daisAccentMat);
+  conduitFiber.position.set(-0.02, 0.112, 0.02);
+  daisGroup.add(conduitFiber);
 
   tagHeroTree(daisGroup);
 
-  // Mount Sculpted Principal Database Architect on left side of dais
-  const dba = buildPrincipalDba(reg);
-  dba.group.position.set(-0.46, 0.08, 0.1);
-  dba.group.rotation.y = 0.18; // Warm 3/4 portrait facing viewer & glancing toward console
-  daisGroup.add(dba.group);
+  // Mount Primary Non-Human Actor: Articulated Brass Shard-Splitter & Consistent-Hash Pointer Arm
+  const splitterArm = buildBrassShardSplitterArm(reg);
+  splitterArm.group.position.set(ARM_LOCAL_X, 0.08, ARM_LOCAL_Z);
+  daisGroup.add(splitterArm.group);
 
   // Mount Illuminated PG Shard Topology & WAL Router Console on right side of dais
   const consoleRig = buildRouterConsole(reg);
   consoleRig.group.position.set(CONSOLE_LOCAL_X, 0.08, CONSOLE_LOCAL_Z);
-  consoleRig.group.rotation.y = -0.22; // Angled openly toward both viewer & DBA
+  consoleRig.group.rotation.y = -0.2;
   daisGroup.add(consoleRig.group);
+
+  // -------------------------------------------------------------------------
+  // 1b. Luminous Azure Split / Rebalance Targeting Beam (Caliper Tip -> Target Silo)
+  // -------------------------------------------------------------------------
+  const armBeamGroup = new THREE.Group();
+  root.add(armBeamGroup);
+
+  // Unit Z-aligned beam cylinders (z = 0..1) so position + lookAt + scale.z = dist (0 allocations!)
+  const beamCoreGeo = reg.track(new THREE.CylinderGeometry(0.044, 0.062, 1.0, 12));
+  beamCoreGeo.rotateX(Math.PI * 0.5);
+  beamCoreGeo.translate(0, 0, 0.5);
+  const beamCoreMat = reg.track(
+    new THREE.MeshBasicMaterial({
+      color: new THREE.Color('#0284c7'),
+      transparent: true,
+      opacity: 0.92,
+    }),
+  );
+  const beamCoreMesh = new THREE.Mesh(beamCoreGeo, beamCoreMat);
+  armBeamGroup.add(beamCoreMesh);
+
+  const beamSheathGeo = reg.track(new THREE.CylinderGeometry(0.115, 0.145, 1.0, 12));
+  beamSheathGeo.rotateX(Math.PI * 0.5);
+  beamSheathGeo.translate(0, 0, 0.5);
+  const beamSheathMat = reg.track(
+    new THREE.MeshBasicMaterial({
+      color: new THREE.Color('#38bdf8'),
+      transparent: true,
+      opacity: 0.36,
+      depthWrite: false,
+    }),
+  );
+  const beamSheathMesh = new THREE.Mesh(beamSheathGeo, beamSheathMat);
+  armBeamGroup.add(beamSheathMesh);
+
+  const pulseRingGeo = reg.track(new THREE.TorusGeometry(0.195, 0.032, 8, 24));
+  const beamPulseMat = reg.track(
+    new THREE.MeshBasicMaterial({
+      color: new THREE.Color('#0ea5e9'),
+      transparent: true,
+      opacity: 0.92,
+    }),
+  );
+  const beamPulseRings: THREE.Mesh[] = [];
+  for (let p = 0; p < 3; p++) {
+    const ring = new THREE.Mesh(pulseRingGeo, beamPulseMat);
+    armBeamGroup.add(ring);
+    beamPulseRings.push(ring);
+  }
+
+  const targetReticleGroup = new THREE.Group();
+  armBeamGroup.add(targetReticleGroup);
+
+  const reticleOuterMat = reg.track(
+    new THREE.MeshBasicMaterial({
+      color: new THREE.Color('#ecc87c'),
+      transparent: true,
+      opacity: 0.72,
+    }),
+  );
+  const reticleOuter = new THREE.Mesh(
+    reg.track(new THREE.TorusGeometry(1.14, 0.032, 8, 32)),
+    reticleOuterMat,
+  );
+  reticleOuter.rotation.x = Math.PI * 0.5;
+  targetReticleGroup.add(reticleOuter);
+
+  const reticleInnerMat = reg.track(
+    new THREE.MeshBasicMaterial({
+      color: new THREE.Color('#38bdf8'),
+      transparent: true,
+      opacity: 0.85,
+    }),
+  );
+  const reticleInner = new THREE.Mesh(
+    reg.track(new THREE.TorusGeometry(1.01, 0.028, 8, 32)),
+    reticleInnerMat,
+  );
+  reticleInner.rotation.x = Math.PI * 0.5;
+  targetReticleGroup.add(reticleInner);
+
+  tagIgnoreSightlineTree(armBeamGroup);
+
+  // -------------------------------------------------------------------------
+  // 2. Secondary Non-Human Actor: 2 Autonomous Magnetic MVCC Autovacuum Sweeper Drones
+  //    + Dedicated Silo Dead-Tuple Bloat Purge Ripple Rings
+  // -------------------------------------------------------------------------
+  const sweeperDrones: AutovacuumSweeperDroneParts[] = [
+    buildAutovacuumSweeperDrone(reg, 0),
+    buildAutovacuumSweeperDrone(reg, 1),
+  ];
+  for (const drone of sweeperDrones) {
+    drone.group.scale.setScalar(1.18);
+    root.add(drone.group);
+  }
+
+  const purgeRippleGroups: THREE.Group[] = [];
+  const purgeRippleMats: THREE.MeshBasicMaterial[] = [];
+  const purgePrimaryGeo = reg.track(new THREE.TorusGeometry(1.02, 0.044, 8, 32));
+  const purgeSecondaryGeo = reg.track(new THREE.TorusGeometry(1.18, 0.026, 8, 32));
+  for (let d = 0; d < 2; d++) {
+    const rGroup = new THREE.Group();
+    const rMat = reg.track(
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color('#10b981'),
+        transparent: true,
+        opacity: 0.0,
+        depthWrite: false,
+      }),
+    );
+    const r1 = new THREE.Mesh(purgePrimaryGeo, rMat);
+    r1.rotation.x = Math.PI * 0.5;
+    rGroup.add(r1);
+
+    const r2 = new THREE.Mesh(purgeSecondaryGeo, rMat);
+    r2.rotation.x = Math.PI * 0.5;
+    r2.position.y = -0.22;
+    rGroup.add(r2);
+
+    tagIgnoreSightlineTree(rGroup);
+    rGroup.visible = false;
+    root.add(rGroup);
+    purgeRippleGroups.push(rGroup);
+    purgeRippleMats.push(rMat);
+  }
+
+  // -------------------------------------------------------------------------
+  // 2b. Azure WAL-Replication Courier Shuttles arcing cleanly across the central Raft Hub
+  // -------------------------------------------------------------------------
+  const walCourierGeo = reg.track(new THREE.OctahedronGeometry(0.145, 0));
+  walCourierGeo.scale(0.76, 0.46, 2.85);
+  const walCourierMat = reg.track(
+    new THREE.MeshBasicMaterial({
+      color: new THREE.Color('#ffffff'),
+    }),
+  );
+  const walCourierInst = new THREE.InstancedMesh(
+    walCourierGeo,
+    walCourierMat,
+    WAL_COURIER_COUNT,
+  );
+  walCourierInst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  walCourierInst.userData.tvtIgnoreSightline = true;
+  root.add(walCourierInst);
+
+  const walCourierOffsets = new Float32Array(WAL_COURIER_COUNT);
+  const walCourierApexY = new Float32Array(WAL_COURIER_COUNT);
+  for (let i = 0; i < WAL_COURIER_COUNT; i++) {
+    walCourierOffsets[i] = i / WAL_COURIER_COUNT;
+    walCourierApexY[i] = 3.65 + (i % 4) * 0.36;
+  }
 
   // -------------------------------------------------------------------------
   // 2. Animated SQL Query Shuttles (36 packets in 1 InstancedMesh -> 1 drawCall!)
@@ -1394,28 +1616,43 @@ export function createLivingShardActors(
   let activeShardCount = 6;
   let currentLighting: 'daylight' | 'atelier' | 'night' = 'daylight';
 
-  let curLean = 0.05;
-  let curHeadYaw = 0.08;
-  let curHeadPitch = -0.05;
-  let curRightArm = 0.24;
-  let curLeftArm = 0.14;
-  let curBrow = 0.0;
+  let curBeamIntensity = 0.42;
+  let curCaliperClamp = 0.24;
+  let curSplitterElevation = 0.28;
+  let curSplitterSlewSpeed = 0.55;
+  let curSweeperSpeed = 0.62;
+  let curVacuumPurge = 0.22;
   let curShuttleSpeed = 1.15;
   let curHotBias = 0.0;
   let curHotAlert = 0.0;
   let curSplitStream = 0.0;
   let curBalancedSeal = 0.0;
+
+  let curTurretYaw = 2.48;
   let shuttleClock = 0.0;
+  let walCourierClock = 0.0;
+  let sweeperClockA = -0.52;
+  let sweeperClockB = -2.28;
 
   const dummy = new THREE.Object3D();
   const posA = new THREE.Vector3();
   const posB = new THREE.Vector3();
   const posStart = new THREE.Vector3(EMITTER_WORLD_X, EMITTER_WORLD_Y, EMITTER_WORLD_Z);
+  const beamStartPos = new THREE.Vector3();
+  const beamTargetPos = new THREE.Vector3(4.49, 2.0, -4.49);
+  const beamTargetDesired = new THREE.Vector3(4.49, 2.0, -4.49);
+  const pulsePos = new THREE.Vector3();
+  const walStart = new THREE.Vector3();
+  const walEnd = new THREE.Vector3();
+
   const colorA = new THREE.Color();
   const colorGold = new THREE.Color('#f59e0b');
   const colorEmerald = new THREE.Color('#059669');
+  const colorMint = new THREE.Color('#34d399');
+  const colorAzure = new THREE.Color('#38bdf8');
   const colorCyan = new THREE.Color('#0ea5e9');
   const colorSapphire = new THREE.Color('#0284c7');
+  const colorIce = new THREE.Color('#7dd3fc');
   const colorAmber = new THREE.Color('#ea580c');
   const colorCrimson = new THREE.Color('#d97706');
 
@@ -1431,16 +1668,29 @@ export function createLivingShardActors(
         : mode === 1
           ? '#f59e0b'
           : mode === 2
-            ? '#fbbf24'
+            ? '#38bdf8'
             : '#10b981';
-    const boost = currentLighting === 'night' ? 1.35 : 0.95;
+    const boost = currentLighting === 'night' ? 1.38 : 0.98;
     consoleRig.accentStripMat.color.set(accentColor);
     consoleRig.accentStripMat.emissive.set(accentColor);
     consoleRig.accentStripMat.emissiveIntensity = boost;
     consoleRig.holoRingMat.color.set(accentColor);
     consoleRig.emitterBeaconMat.color.set(accentColor);
     daisAccentMat.color.set(accentColor);
-    dba.lapelPinMat.emissive.set(accentColor);
+
+    splitterArm.statusJewelMat.color.set(accentColor);
+    splitterArm.statusJewelMat.emissive.set(accentColor);
+    splitterArm.statusJewelMat.emissiveIntensity = boost;
+
+    const beamCoreHex = mode === 3 ? '#059669' : mode === 1 ? '#0284c7' : '#0284c7';
+    const beamSheathHex = mode === 3 ? '#34d399' : '#38bdf8';
+    beamCoreMat.color.set(beamCoreHex);
+    beamSheathMat.color.set(beamSheathHex);
+    beamPulseMat.color.set(mode === 1 ? '#f59e0b' : mode === 3 ? '#10b981' : '#0ea5e9');
+    reticleInnerMat.color.set(mode === 1 ? '#f59e0b' : mode === 3 ? '#10b981' : '#0284c7');
+    splitterArm.crystalMat.color.set(mode === 3 ? '#34d399' : '#38bdf8');
+    splitterArm.opticalCoreMat.color.set(mode === 3 ? '#34d399' : '#38bdf8');
+    splitterArm.opticalCoreMat.emissive.set(beamCoreHex);
   };
 
   applyConsoleModeVisuals();
@@ -1462,45 +1712,238 @@ export function createLivingShardActors(
       const spec = getShardActivitySpec(currentPhase);
       const ch = spec.choreography;
 
-      // 1. Exponentially damp choreography channels (crisp architectural response)
-      curLean = dampValue(curLean, ch.dbaLeanForward, 10.0, safeDt);
-      curHeadYaw = dampValue(curHeadYaw, ch.dbaHeadYaw, 10.0, safeDt);
-      curHeadPitch = dampValue(curHeadPitch, ch.dbaHeadPitch, 10.0, safeDt);
-      curRightArm = dampValue(curRightArm, ch.dbaRightArmRaise, 10.5, safeDt);
-      curLeftArm = dampValue(curLeftArm, ch.dbaLeftArmRaise, 10.5, safeDt);
-      curBrow = dampValue(curBrow, ch.dbaBrowRaise, 10.0, safeDt);
+      // 1. Exponentially damp horological automata choreography channels
+      curBeamIntensity = dampValue(curBeamIntensity, ch.splitterBeamIntensity, 9.5, safeDt);
+      curCaliperClamp = dampValue(curCaliperClamp, ch.splitterCaliperClamp, 10.0, safeDt);
+      curSplitterElevation = dampValue(curSplitterElevation, ch.splitterElevation, 9.0, safeDt);
+      curSplitterSlewSpeed = dampValue(curSplitterSlewSpeed, ch.splitterSlewSpeed, 8.5, safeDt);
+      curSweeperSpeed = dampValue(curSweeperSpeed, ch.sweeperOrbitSpeed, 8.5, safeDt);
+      curVacuumPurge = dampValue(curVacuumPurge, ch.vacuumPurgeIntensity, 9.0, safeDt);
       curShuttleSpeed = dampValue(curShuttleSpeed, ch.queryShuttleSpeed, 9.0, safeDt);
       curHotBias = dampValue(curHotBias, ch.hotShardBias, 9.5, safeDt);
       curHotAlert = dampValue(curHotAlert, ch.hotAlertIntensity, 10.0, safeDt);
       curSplitStream = dampValue(curSplitStream, ch.splitStreamIntensity, 10.5, safeDt);
       curBalancedSeal = dampValue(curBalancedSeal, ch.balancedSealIntensity, 10.5, safeDt);
 
-      // 2. Animate Principal Database Architect (natural breathing + phase posture + gesturing hands)
-      const breathe = Math.sin(elapsedSec * 2.15) * 0.012;
-      dba.torsoPivot.position.y = 1.12 + breathe;
-      dba.torsoPivot.rotation.x = curLean + Math.sin(elapsedSec * 1.4) * 0.015;
-      dba.torsoPivot.rotation.y = Math.sin(elapsedSec * 0.85) * 0.035;
+      const towerCount = Math.max(1, Math.min(activeShardCount, towers.length));
 
-      dba.headPivot.rotation.y = curHeadYaw + Math.sin(elapsedSec * 1.1) * 0.065;
-      dba.headPivot.rotation.x = curHeadPitch + Math.sin(elapsedSec * 1.7) * 0.025;
-      dba.browLeft.position.y = 0.26 + 0.078 + curBrow;
-      dba.browRight.position.y = 0.26 + 0.078 + curBrow;
+      // 2. Select target MVCC silo & animate Articulated Brass Shard-Splitter Arm
+      let armTargetIdx = 1; // shard-02 clean diagonal across ring interior
+      if (currentPhase === 'hotspot_skew') {
+        armTargetIdx = 2; // Lock straight onto overloaded shard-03!
+      } else if (currentPhase === 'online_split') {
+        const cycleSlot = Math.floor(elapsedSec / 1.75) % 3;
+        armTargetIdx = cycleSlot === 0 ? 2 : cycleSlot === 1 ? 6 : 7;
+      } else if (currentPhase === 'balanced_ring') {
+        armTargetIdx = Math.floor(elapsedSec * 0.42) % Math.max(1, towers.length);
+      } else {
+        const patrolOrder = [1, 2, 0, 5];
+        armTargetIdx = patrolOrder[Math.floor(elapsedSec * 0.35) % patrolOrder.length];
+      }
 
-      // Left arm (+X) rests/taps over the Illuminated WAL Router Console right beside them
-      const consoleTap = Math.sin(elapsedSec * 4.2) * 0.06;
-      dba.leftShoulderPivot.rotation.x = -0.58 - curLeftArm * 0.55 + consoleTap * 0.4;
-      dba.leftShoulderPivot.rotation.z = 0.28 + curLeftArm * 0.16;
-      dba.leftElbowPivot.rotation.x = -0.68 + consoleTap;
+      const armTargetTower = towers[Math.min(armTargetIdx, towers.length - 1)] ?? towers[0];
+      if (armTargetTower) {
+        const targetH = Math.max(1.2, armTargetTower.currentHeight * armTargetTower.currentRise);
+        beamTargetDesired.set(
+          armTargetTower.baseX,
+          0.36 + targetH * 0.84,
+          armTargetTower.baseZ,
+        );
+      }
 
-      // Right arm (-X) directs live traffic & sweeps heroically upward during Online Split
-      const conductWave =
-        Math.sin(elapsedSec * (currentPhase === 'online_split' ? 3.2 : 1.8)) *
-        (currentPhase === 'online_split' ? 0.16 : 0.06);
-      dba.rightShoulderPivot.rotation.x = -0.25 - curRightArm * 1.48 + conductWave;
-      dba.rightShoulderPivot.rotation.z = -0.14 - curRightArm * 0.52;
-      dba.rightElbowPivot.rotation.x = -0.38 - curRightArm * 0.55 + conductWave * 0.5;
+      const targetSlew = currentPhase === 'hotspot_skew' ? 11.0 : 5.2;
+      beamTargetPos.x = dampValue(beamTargetPos.x, beamTargetDesired.x, targetSlew, safeDt);
+      beamTargetPos.y = dampValue(beamTargetPos.y, beamTargetDesired.y, targetSlew, safeDt);
+      beamTargetPos.z = dampValue(beamTargetPos.z, beamTargetDesired.z, targetSlew, safeDt);
 
-      // 3. Animate Router Console Floating Holographic Mini-Ring & Equilibrium Mini-Crown
+      const dxArm = beamTargetPos.x - ARM_WORLD_X;
+      const dzArm = beamTargetPos.z - ARM_WORLD_Z;
+      const desiredWorldYaw = Math.atan2(dxArm, dzArm);
+      const desiredLocalYaw = desiredWorldYaw - DAIS_WORLD_ROT_Y;
+      const yawDelta = wrapAngleDelta(curTurretYaw, desiredLocalYaw);
+      const yawAlpha = 1.0 - Math.exp(-(4.2 + curSplitterSlewSpeed * 2.4) * safeDt);
+      curTurretYaw += yawDelta * yawAlpha;
+
+      splitterArm.turretYawPivot.rotation.y = curTurretYaw;
+      splitterArm.baseGearPivot.rotation.y =
+        curTurretYaw * 2.2 + elapsedSec * 0.45 * curSplitterSlewSpeed;
+      splitterArm.balanceWheelPivot.rotation.x =
+        Math.sin(elapsedSec * (3.6 + curSplitterSlewSpeed * 2.2)) * 0.95 + elapsedSec * 0.6;
+      splitterArm.elbowGearPivot.rotation.x =
+        -elapsedSec * (1.2 + curSplitterSlewSpeed * 1.4);
+
+      // Coaxial kinematics: compute exact upper-boom pitch so caliper jaws & sapphire lens align 100% with the targeting beam!
+      const harmonicBreath = Math.sin(elapsedSec * 2.1) * 0.022;
+      const shoulderPitch = -0.32 + curSplitterElevation * 0.08 + harmonicBreath;
+      const elbowWorldY = DAIS_WORLD_Y + 0.08 + 0.52 + 0.5 + 1.08 * Math.cos(shoulderPitch);
+      const elbowLocalZ = 1.08 * Math.sin(shoulderPitch);
+      const horizDistFromElbow = Math.max(0.8, Math.hypot(dxArm, dzArm) - elbowLocalZ);
+      const dyFromElbow = beamTargetPos.y - elbowWorldY;
+      const totalPitchFromUp = Math.max(
+        1.12,
+        Math.min(1.56, Math.atan2(horizDistFromElbow, dyFromElbow)),
+      );
+      const elbowPitch = totalPitchFromUp - shoulderPitch;
+      splitterArm.shoulderPitchPivot.rotation.x = shoulderPitch;
+      splitterArm.elbowPitchPivot.rotation.x = elbowPitch;
+
+      const jawAperture =
+        0.34 - curCaliperClamp * 0.28 + Math.sin(elapsedSec * (2.6 + curSplitterSlewSpeed)) * 0.025;
+      splitterArm.jawLeftPivot.rotation.z = jawAperture;
+      splitterArm.jawRightPivot.rotation.z = -jawAperture;
+
+      splitterArm.emitterGimbalOuter.rotation.x = elapsedSec * (1.4 + curSplitterSlewSpeed * 1.2);
+      splitterArm.emitterGimbalOuter.rotation.z = elapsedSec * 0.9;
+      splitterArm.emitterGimbalInner.rotation.y = -elapsedSec * (2.1 + curSplitterSlewSpeed * 1.5);
+      splitterArm.emitterGimbalInner.rotation.x = elapsedSec * 1.1;
+
+      daisGroup.updateMatrixWorld(true);
+      splitterArm.beamOriginNode.getWorldPosition(beamStartPos);
+
+      if (curBeamIntensity > 0.04) {
+        armBeamGroup.visible = true;
+        const beamDist = Math.max(0.4, beamStartPos.distanceTo(beamTargetPos));
+        const pulseMod = 0.92 + 0.14 * Math.sin(elapsedSec * (5.5 + curSplitterSlewSpeed * 2.0));
+        const widthScale = (0.55 + curBeamIntensity * 0.72) * pulseMod;
+
+        beamCoreMesh.position.copy(beamStartPos);
+        beamCoreMesh.lookAt(beamTargetPos);
+        beamCoreMesh.scale.set(widthScale, widthScale, beamDist);
+        beamCoreMat.opacity = Math.min(0.98, (0.55 + curBeamIntensity * 0.45) * pulseMod);
+
+        beamSheathMesh.position.copy(beamStartPos);
+        beamSheathMesh.lookAt(beamTargetPos);
+        beamSheathMesh.scale.set(widthScale * 1.25, widthScale * 1.25, beamDist);
+        beamSheathMat.opacity = Math.min(0.48, (0.2 + curBeamIntensity * 0.28) * pulseMod);
+
+        const ringSpeed = 0.55 + curSplitterSlewSpeed * 0.45;
+        for (let p = 0; p < beamPulseRings.length; p++) {
+          const frac = (elapsedSec * ringSpeed + p / beamPulseRings.length) % 1.0;
+          pulsePos.lerpVectors(beamStartPos, beamTargetPos, frac);
+          const ring = beamPulseRings[p];
+          ring.position.copy(pulsePos);
+          ring.lookAt(beamTargetPos);
+          const rEnv = Math.sin(frac * Math.PI);
+          const rSc = (0.45 + rEnv * 0.85) * (0.65 + curBeamIntensity * 0.5);
+          ring.scale.set(rSc, rSc, 1);
+        }
+        beamPulseMat.opacity = Math.min(0.92, curBeamIntensity * 0.92);
+
+        targetReticleGroup.position.copy(beamTargetPos);
+        const retScale = 1.0 + 0.05 * Math.sin(elapsedSec * 5.2);
+        reticleOuter.scale.set(retScale, retScale, 1);
+        reticleOuter.rotation.z = elapsedSec * 1.3;
+        reticleInner.rotation.z = -elapsedSec * 1.9;
+        reticleOuterMat.opacity = Math.min(0.85, 0.28 + curBeamIntensity * 0.58);
+        reticleInnerMat.opacity = Math.min(0.92, 0.35 + curBeamIntensity * 0.58);
+      } else {
+        armBeamGroup.visible = false;
+      }
+
+      // 3. Animate 2 Autonomous Magnetic MVCC Autovacuum Sweeper Drones + Silo Purge Ripples
+      sweeperClockA += safeDt * curSweeperSpeed * 0.55;
+      sweeperClockB -= safeDt * curSweeperSpeed * 0.46;
+
+      for (let d = 0; d < sweeperDrones.length; d++) {
+        const drone = sweeperDrones[d];
+        const isInner = d === 0;
+
+        let orbitAng = isInner ? sweeperClockA : sweeperClockB;
+        let orbitRadius = isInner ? 4.62 : 7.92;
+        let hoverY = isInner
+          ? 3.12 + Math.sin(elapsedSec * 2.1 + d * 1.7) * 0.26
+          : 2.55 + Math.cos(elapsedSec * 1.85 + d * 2.1) * 0.32;
+
+        if (currentPhase === 'hotspot_skew') {
+          const flankSweep = Math.sin(elapsedSec * 2.2 + d * Math.PI) * 0.34;
+          orbitAng = hotAngle + flankSweep;
+          orbitRadius = isInner ? 4.68 : 7.98;
+          hoverY = 2.95 + Math.sin(elapsedSec * 3.8 + d * 1.5) * 0.42;
+        } else if (currentPhase === 'online_split') {
+          if (isInner) {
+            orbitAng = hotAngle + Math.sin(elapsedSec * 1.6) * 0.42;
+            hoverY = 3.25 + Math.sin(elapsedSec * 2.8) * 0.28;
+          } else {
+            const splitMidAng = (splitTargetAngles[0] + splitTargetAngles[1]) * 0.5;
+            orbitAng = splitMidAng + Math.sin(elapsedSec * 1.35) * 0.52;
+            hoverY = 2.75 + Math.cos(elapsedSec * 2.4) * 0.3;
+          }
+        }
+
+        const dx = Math.cos(orbitAng) * orbitRadius;
+        const dz = Math.sin(orbitAng) * orbitRadius;
+        drone.group.position.set(dx, hoverY, dz);
+
+        drone.group.rotation.y = -orbitAng + (isInner ? Math.PI * 0.5 : -Math.PI * 0.5);
+        drone.group.rotation.z = isInner ? -0.18 : 0.18;
+        drone.group.rotation.x = Math.sin(elapsedSec * 2.3 + d) * 0.08;
+
+        drone.outerRotor.rotation.y =
+          elapsedSec * (isInner ? 2.4 : -2.2) * (0.7 + curSweeperSpeed * 0.5);
+        drone.innerPlasmaRing.rotation.z = -elapsedSec * (3.8 + curVacuumPurge * 2.5);
+
+        if (curVacuumPurge > 0.72) {
+          drone.innerPlasmaMat.color.copy(colorMint);
+          drone.sensorEyeMat.color.copy(colorIce);
+          drone.scanCurtainMat.color.copy(colorMint);
+        } else if (currentPhase === 'hotspot_skew') {
+          drone.innerPlasmaMat.color.copy(colorGold);
+          drone.sensorEyeMat.color.copy(colorAzure);
+          drone.scanCurtainMat.color.copy(colorAzure);
+        } else {
+          drone.innerPlasmaMat.color.copy(colorAzure);
+          drone.sensorEyeMat.color.copy(colorIce);
+          drone.scanCurtainMat.color.copy(colorCyan);
+        }
+
+        const curtainPulse = 0.85 + 0.18 * Math.sin(elapsedSec * 4.6 + d * 2.1);
+        drone.scanCurtainMat.opacity = Math.min(
+          0.46,
+          (0.14 + curVacuumPurge * 0.28) * curtainPulse,
+        );
+        const coneSpread = 0.88 + curVacuumPurge * 0.32;
+        drone.scanCurtain.scale.set(coneSpread, 1.0 + curVacuumPurge * 0.22, coneSpread);
+
+        let nearestTower: ShardTowerAnchor | null = null;
+        let bestDistSq = Number.POSITIVE_INFINITY;
+        const inspectLimit =
+          currentPhase === 'online_split' || currentPhase === 'balanced_ring'
+            ? towers.length
+            : towerCount;
+        for (let tIdx = 0; tIdx < inspectLimit; tIdx++) {
+          const tw = towers[tIdx];
+          if (!tw || tw.currentRise < 0.3) continue;
+          const ddx = tw.baseX - dx;
+          const ddz = tw.baseZ - dz;
+          const dSq = ddx * ddx + ddz * ddz;
+          if (dSq < bestDistSq) {
+            bestDistSq = dSq;
+            nearestTower = tw;
+          }
+        }
+
+        const rGroup = purgeRippleGroups[d];
+        const rMat = purgeRippleMats[d];
+        if (nearestTower && curVacuumPurge > 0.14) {
+          rGroup.visible = true;
+          const siloH = Math.max(1.2, nearestTower.currentHeight * nearestTower.currentRise);
+          const sweepPhase = (elapsedSec * (0.65 + curVacuumPurge * 0.55) + d * 0.5) % 1.0;
+          const rippleY = 0.45 + (1.0 - sweepPhase) * (siloH - 0.15);
+          rGroup.position.set(nearestTower.baseX, rippleY, nearestTower.baseZ);
+          const rSpread = 0.94 + Math.sin(sweepPhase * Math.PI) * (0.14 + curVacuumPurge * 0.16);
+          rGroup.scale.set(rSpread, 1, rSpread);
+          rGroup.rotation.y = elapsedSec * (d === 0 ? 1.8 : -1.8);
+          rMat.color.copy(curVacuumPurge > 0.65 ? colorMint : colorAzure);
+          rMat.opacity = Math.min(
+            0.86,
+            curVacuumPurge * (0.78 * Math.sin(sweepPhase * Math.PI) + 0.18),
+          );
+        } else {
+          rGroup.visible = false;
+        }
+      }
+
+      // 4. Animate Router Console Floating Holographic Mini-Ring & Equilibrium Mini-Crown
       consoleRig.holoRingGroup.rotation.y = elapsedSec * (1.1 + curShuttleSpeed * 0.45);
       consoleRig.holoRingGroup.position.y = 1.35 + Math.sin(elapsedSec * 2.8) * 0.028;
 
@@ -1514,19 +1957,17 @@ export function createLivingShardActors(
         consoleRig.consoleBalancedCrown.visible = false;
       }
 
-      // 4. Animate 36 Glowing SQL Query Shuttles (Console Emitter -> Active PostgreSQL Shards)
+      // 5. Animate 36 Glowing SQL Query Shuttles (Console Emitter -> Active PostgreSQL Shards)
       shuttleClock += safeDt * curShuttleSpeed * 0.42;
-      const towerCount = Math.min(activeShardCount, towers.length);
 
       for (let i = 0; i < SHUTTLE_COUNT; i++) {
         const u = (shuttleClock + shuttleOffsets[i]) % 1.0;
 
-        // Route selection based on phase hot-shard skew & online split rebalancing
-        let targetIdx = shuttleBaseTargets[i] % Math.max(1, towerCount);
+        let targetIdx = shuttleBaseTargets[i] % towerCount;
         if (curHotBias > 0.45 && i % 10 < 8) {
-          targetIdx = 2; // celebrity-key storm concentrates on shard-03!
+          targetIdx = 2;
         } else if (curSplitStream > 0.5 && i % 3 === 0 && towers.length >= 8) {
-          targetIdx = i % 2 === 0 ? 6 : 7; // live writes route seamlessly to shard-07 / shard-08
+          targetIdx = i % 2 === 0 ? 6 : 7;
         }
 
         const tower = towers[targetIdx] ?? towers[0];
@@ -1535,7 +1976,6 @@ export function createLivingShardActors(
         const targetY = 0.65 + tower.currentHeight * tower.currentRise;
         const arcH = shuttleArcHeights[i];
 
-        // Evaluate quadratic Bezier from Console Emitter -> mid apex -> Target Shard Crown
         const midX = (posStart.x + tower.baseX) * 0.5;
         const midY = Math.max(posStart.y, targetY) + arcH;
         const midZ = (posStart.z + tower.baseZ) * 0.5;
@@ -1555,7 +1995,6 @@ export function createLivingShardActors(
           invN * invN * posStart.z + 2 * invN * uNext * midZ + uNext * uNext * tower.baseZ,
         );
 
-        // Smooth fade-in/out scale envelope at departure and arrival
         const scaleEnv = Math.sin(u * Math.PI);
         const sc = 0.55 + scaleEnv * 0.65;
 
@@ -1565,7 +2004,6 @@ export function createLivingShardActors(
         dummy.updateMatrix();
         shuttleInst.setMatrixAt(i, dummy.matrix);
 
-        // Phase-driven shuttle glow color
         if (curHotBias > 0.45 && targetIdx === 2) {
           colorA.copy(i % 2 === 0 ? colorAmber : colorCrimson);
         } else if (curSplitStream > 0.5 && (targetIdx === 6 || targetIdx === 7)) {
@@ -1581,6 +2019,78 @@ export function createLivingShardActors(
       shuttleInst.instanceMatrix.needsUpdate = true;
       if (shuttleInst.instanceColor) {
         shuttleInst.instanceColor.needsUpdate = true;
+      }
+
+      // 5b. Animate 16 Azure WAL-Replication Courier Shuttles arcing cleanly across the central Raft Hub
+      walCourierClock += safeDt * (0.36 + curShuttleSpeed * 0.24);
+      const walNodeCount = Math.max(2, towerCount);
+
+      for (let i = 0; i < WAL_COURIER_COUNT; i++) {
+        const u = (walCourierClock + walCourierOffsets[i]) % 1.0;
+        let srcIdx = i % walNodeCount;
+        let dstIdx = (srcIdx + Math.max(2, Math.floor(walNodeCount / 2))) % walNodeCount;
+
+        if (currentPhase === 'hotspot_skew') {
+          srcIdx = 2;
+          dstIdx = i % 2 === 0 ? 5 : 0;
+        } else if (currentPhase === 'online_split' && towers.length >= 8) {
+          srcIdx = i % 3 === 0 ? 2 : i % 6;
+          dstIdx = i % 2 === 0 ? 6 : 7;
+        }
+
+        const srcTower = towers[srcIdx] ?? towers[0];
+        const dstTower = towers[dstIdx] ?? towers[1] ?? towers[0];
+        if (!srcTower || !dstTower) continue;
+
+        walStart.set(
+          srcTower.baseX,
+          0.6 + srcTower.currentHeight * srcTower.currentRise * 0.85,
+          srcTower.baseZ,
+        );
+        walEnd.set(
+          dstTower.baseX,
+          0.6 + dstTower.currentHeight * dstTower.currentRise * 0.85,
+          dstTower.baseZ,
+        );
+
+        const apexY = walCourierApexY[i];
+        const inv = 1.0 - u;
+        posA.set(
+          inv * inv * walStart.x + u * u * walEnd.x,
+          inv * inv * walStart.y + 2 * inv * u * apexY + u * u * walEnd.y,
+          inv * inv * walStart.z + u * u * walEnd.z,
+        );
+
+        const uNext = Math.min(1.0, u + 0.025);
+        const invN = 1.0 - uNext;
+        posB.set(
+          invN * invN * walStart.x + uNext * uNext * walEnd.x,
+          invN * invN * walStart.y + 2 * invN * uNext * apexY + uNext * uNext * walEnd.y,
+          invN * invN * walStart.z + uNext * uNext * walEnd.z,
+        );
+
+        const sc = 0.58 + Math.sin(u * Math.PI) * 0.68;
+        dummy.position.copy(posA);
+        dummy.lookAt(posB);
+        dummy.scale.set(sc, sc, sc);
+        dummy.updateMatrix();
+        walCourierInst.setMatrixAt(i, dummy.matrix);
+
+        if (currentPhase === 'balanced_ring') {
+          colorA.lerpColors(colorAzure, colorMint, u);
+        } else if (currentPhase === 'online_split') {
+          colorA.lerpColors(colorIce, colorAzure, u);
+        } else if (currentPhase === 'hotspot_skew') {
+          colorA.lerpColors(colorGold, colorAzure, u);
+        } else {
+          colorA.copy(i % 2 === 0 ? colorIce : colorAzure);
+        }
+        walCourierInst.setColorAt(i, colorA);
+      }
+
+      walCourierInst.instanceMatrix.needsUpdate = true;
+      if (walCourierInst.instanceColor) {
+        walCourierInst.instanceColor.needsUpdate = true;
       }
 
       // 5. Animate Golden-Emerald Logical Replication Split Stream

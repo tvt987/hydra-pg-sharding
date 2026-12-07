@@ -37,7 +37,11 @@ describe("Wave 18 Project Documentation Dossier & Embedded Docs Reader", () => {
     expect(overview.raw).toContain("golden_vectors.json");
     expect(overview.raw).toContain("pgoutput");
     expect(overview.raw).toContain("shard-03");
-    expect(overview.raw).toContain("Principal Database Architect");
+    expect(overview.raw).toContain("Brass Shard-Splitter");
+    expect(overview.raw).toContain("Autovacuum Sweeper");
+    for (const doc of PROJECT_DOCS) {
+      expect(doc.raw).not.toMatch(/Principal Database Architect|Principal DBA|Kiến Trúc Sư DBA/i);
+    }
 
     // 02 User Guide
     expect(guide.raw).toContain("steady_oltp");

@@ -7,12 +7,12 @@ export type ShardActivityPhaseId =
 export type ActivityClusterMode = "BALANCED" | "HOT_SPIKE" | "REBALANCED";
 
 export interface ShardChoreographyTargets {
-  readonly dbaLeanForward: number;
-  readonly dbaHeadYaw: number;
-  readonly dbaHeadPitch: number;
-  readonly dbaRightArmRaise: number;
-  readonly dbaLeftArmRaise: number;
-  readonly dbaBrowRaise: number;
+  readonly splitterBeamIntensity: number;
+  readonly splitterCaliperClamp: number;
+  readonly splitterElevation: number;
+  readonly splitterSlewSpeed: number;
+  readonly sweeperOrbitSpeed: number;
+  readonly vacuumPurgeIntensity: number;
   readonly queryShuttleSpeed: number;
   readonly hotShardBias: number;
   readonly hotAlertIntensity: number;
@@ -74,12 +74,12 @@ export const SHARD_ACTIVITY_SPECS: Readonly<
       activeShardCount: 6,
     },
     choreography: {
-      dbaLeanForward: 0.05,
-      dbaHeadYaw: 0.08,
-      dbaHeadPitch: -0.05,
-      dbaRightArmRaise: 0.24,
-      dbaLeftArmRaise: 0.14,
-      dbaBrowRaise: 0.0,
+      splitterBeamIntensity: 0.42,
+      splitterCaliperClamp: 0.24,
+      splitterElevation: 0.28,
+      splitterSlewSpeed: 0.55,
+      sweeperOrbitSpeed: 0.62,
+      vacuumPurgeIntensity: 0.22,
       queryShuttleSpeed: 1.15,
       hotShardBias: 0.0,
       hotAlertIntensity: 0.0,
@@ -104,12 +104,12 @@ export const SHARD_ACTIVITY_SPECS: Readonly<
       activeShardCount: 6,
     },
     choreography: {
-      dbaLeanForward: 0.22,
-      dbaHeadYaw: 0.24,
-      dbaHeadPitch: -0.16,
-      dbaRightArmRaise: 0.44,
-      dbaLeftArmRaise: 0.34,
-      dbaBrowRaise: -0.012,
+      splitterBeamIntensity: 0.94,
+      splitterCaliperClamp: 0.92,
+      splitterElevation: 0.46,
+      splitterSlewSpeed: 2.15,
+      sweeperOrbitSpeed: 1.48,
+      vacuumPurgeIntensity: 0.36,
       queryShuttleSpeed: 2.35,
       hotShardBias: 0.85,
       hotAlertIntensity: 1.0,
@@ -134,12 +134,12 @@ export const SHARD_ACTIVITY_SPECS: Readonly<
       activeShardCount: 8,
     },
     choreography: {
-      dbaLeanForward: 0.12,
-      dbaHeadYaw: -0.14,
-      dbaHeadPitch: 0.05,
-      dbaRightArmRaise: 0.74,
-      dbaLeftArmRaise: 0.46,
-      dbaBrowRaise: 0.012,
+      splitterBeamIntensity: 1.0,
+      splitterCaliperClamp: 0.72,
+      splitterElevation: 0.74,
+      splitterSlewSpeed: 1.65,
+      sweeperOrbitSpeed: 1.22,
+      vacuumPurgeIntensity: 0.56,
       queryShuttleSpeed: 1.85,
       hotShardBias: 0.32,
       hotAlertIntensity: 0.38,
@@ -164,12 +164,12 @@ export const SHARD_ACTIVITY_SPECS: Readonly<
       activeShardCount: 8,
     },
     choreography: {
-      dbaLeanForward: 0.02,
-      dbaHeadYaw: 0.02,
-      dbaHeadPitch: 0.06,
-      dbaRightArmRaise: 0.48,
-      dbaLeftArmRaise: 0.32,
-      dbaBrowRaise: 0.016,
+      splitterBeamIntensity: 0.48,
+      splitterCaliperClamp: 0.16,
+      splitterElevation: 0.54,
+      splitterSlewSpeed: 0.82,
+      sweeperOrbitSpeed: 0.96,
+      vacuumPurgeIntensity: 1.0,
       queryShuttleSpeed: 1.25,
       hotShardBias: 0.0,
       hotAlertIntensity: 0.0,

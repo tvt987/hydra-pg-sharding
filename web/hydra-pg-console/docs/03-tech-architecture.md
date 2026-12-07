@@ -12,7 +12,7 @@ Mọi phiên bản dưới đây được đối chiếu trực tiếp từ `web
 | --- | --- | --- |
 | **UI Framework** | `React ^18.3.1` + `React DOM ^18.3.1` | Giao diện điều khiển phản ứng, `React.lazy` + `Suspense`, `createPortal` cho modal tài liệu. |
 | **Language & Strict Typing** | `TypeScript ^5.8.3` (`strict`, `noUnusedLocals`, `noUnusedParameters`, `noFallthroughCasesInSwitch`) | Bản sao động cơ phân tán tất định phía trình duyệt & điều phối WebGL2 an toàn kiểu. |
-| **3D Graphics Engine** | `Three.js ^0.176.0` (`WebGL2`, custom GLSL, `InstancedMesh`, PMREM) | Xưởng vòng băm 3D Astrolabe, 5 shader GLSL, 6 bộ vật liệu PBR thủ tục, nhân vật Living World. |
+| **3D Graphics Engine** | `Three.js ^0.176.0` (`WebGL2`, custom GLSL, `InstancedMesh`, PMREM) | Xưởng vòng băm 3D Astrolabe, 5 shader GLSL, 6 bộ vật liệu PBR thủ tục, cơ cấu đồng thau tự động. |
 | **Styling & Icons** | `Tailwind CSS ^4.1.4` (`@tailwindcss/vite`) + `lucide-react ^0.511.0` | Hệ thống màu Cleanroom Postgres Ivory, không CDN phông ngoài, 0 emoji UI. |
 | **Build & Bundler** | `Vite ^6.3.5` (`base: "./"`, Rollup `manualChunks`) | Đóng gói tách chunk tối ưu cho GitHub Pages & container, hỗ trợ nhập tài liệu `?raw`. |
 | **Frontend Testing** | `Vitest ^3.1.3` (runtime `3.2.7`) + `jsdom ^26.1.0` | Kiểm thử đơn vị, đối soát `golden_vectors.json`, hợp đồng Wave 9 & Wave 11. |
@@ -52,7 +52,7 @@ Mọi phiên bản dưới đây được đối chiếu trực tiếp từ `web
                                             |  - App.tsx + lazy WorkbenchDeep + Docs  |
                                             |  - HydraAstrolabeController (Three.js)  |
                                             |  - StudioStageRuntime (Adaptive 60 FPS) |
-                                            |  - LivingShardActorsRig (DBA + Shuttles)|
+                                            |  - LivingShardActorsRig (Automata)   |
                                             +-----------------------------------------+
 ```
 

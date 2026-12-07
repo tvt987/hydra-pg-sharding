@@ -19,7 +19,7 @@ export interface MutableHydraCameraPose {
 }
 
 export type HydraTourStopId =
-  | "dba-console"
+  | "splitter-console"
   | "hash-ring-shards"
   | "rebalance-raft-wal"
   | "astrolabe-hall";
@@ -63,21 +63,21 @@ export interface HydraTourStepOutcome {
 
 export const HYDRA_GUIDED_TOUR_STOPS: readonly HydraTourStopSpec[] = [
   {
-    id: "dba-console",
+    id: "splitter-console",
     index: 0,
     stepCode: "01",
-    titleEn: "01 Principal Database Architect & Query Console",
-    titleVi: "01 Kiến Trúc Sư DBA & Bảng Điều Phối SQL",
-    captionEn: "Sculpted DBA directing live SQL shuttles and consistent-hash telemetry",
-    captionVi: "Kiến trúc sư DBA điều phối luồng truy vấn SQL và vòng băm trực tiếp",
+    titleEn: "01 Brass Shard-Splitter Arm & Query Router Console",
+    titleVi: "01 Tay Tách Shard Đồng Thau & Trạm Định Tuyến SQL",
+    captionEn: "Horological brass caliper arm & router console directing live SQL shuttles and consistent-hash beams",
+    captionVi: "Cánh tay compa đồng thau & bảng điều phối SQL dẫn hướng luồng băm và tia tách shard trực tiếp",
     linkedPhase: "steady_oltp",
     pose: {
-      yaw: 0.34,
-      pitch: 0.27,
-      radius: 7.4,
-      targetX: 1.65,
-      targetY: 1.48,
-      targetZ: 3.95,
+      yaw: 0.32,
+      pitch: 0.28,
+      radius: 7.8,
+      targetX: 1.62,
+      targetY: 1.56,
+      targetZ: 3.92,
     },
     glideDurationSec: 1.15,
     dwellDurationSec: 4.8,
@@ -89,8 +89,8 @@ export const HYDRA_GUIDED_TOUR_STOPS: readonly HydraTourStopSpec[] = [
     stepCode: "02",
     titleEn: "02 Consistent-Hash Astrolabe & Active Shards",
     titleVi: "02 Vòng Băm Astrolabe & Các Shard Hoạt Động",
-    captionEn: "1,024-vnode brass track revealing hot-tenant skew surging onto shard-03",
-    captionVi: "Vòng đồng 1.024 nút ảo phơi bày xung lệch tải tập trung vào shard-03",
+    captionEn: "Brass shard-splitter arm locks an azure targeting beam onto overloaded shard-03 across the 1,024-vnode track",
+    captionVi: "Tay tách shard đồng thau khóa tia lam trực tiếp vào shard-03 quá tải trên vòng đồng 1.024 nút ảo",
     linkedPhase: "hotspot_skew",
     pose: {
       yaw: 0.96,
@@ -110,8 +110,8 @@ export const HYDRA_GUIDED_TOUR_STOPS: readonly HydraTourStopSpec[] = [
     stepCode: "03",
     titleEn: "03 Zero-Downtime Rebalance & Raft WAL Core",
     titleVi: "03 Tách Shard Không Gián Đoạn & Lõi WAL Raft",
-    captionEn: "Raft quorum hub streaming golden-emerald pgoutput splits to shard-07 & 08",
-    captionVi: "Lõi quorum Raft truyền luồng nhân bản logic vàng-ngọc sang shard-07 & 08",
+    captionEn: "Shard-splitter beams & azure WAL couriers arc over the Raft hub as pgoutput splits stream to shard-07 & 08",
+    captionVi: "Tia tách shard & tàu WAL lam vút qua lõi Raft khi luồng pgoutput tách sống sang shard-07 & 08",
     linkedPhase: "online_split",
     pose: {
       yaw: -0.44,
@@ -131,8 +131,8 @@ export const HYDRA_GUIDED_TOUR_STOPS: readonly HydraTourStopSpec[] = [
     stepCode: "04",
     titleEn: "04 Full Hydra Astrolabe Hall Overview",
     titleVi: "04 Toàn Cảnh Đại Sảnh Astrolabe Hydra PG",
-    captionEn: "Balanced 8-shard limestone & brass hall crowned with sub-4ms equilibrium seal",
-    captionVi: "Toàn cảnh 8 shard cân bằng hoàn hảo với vòng cân bằng ngọc bích dưới 4ms",
+    captionEn: "Autonomous magnetic autovacuum drones sweep all 8 MVCC silos beneath the sub-4ms emerald equilibrium seal",
+    captionVi: "Cặp drone từ trường Autovacuum quét sạch 8 tháp MVCC dưới vòng cân bằng ngọc bích dưới 4ms",
     linkedPhase: "balanced_ring",
     pose: {
       yaw: 0.24,

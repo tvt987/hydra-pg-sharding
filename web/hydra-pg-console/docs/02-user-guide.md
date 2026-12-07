@@ -9,7 +9,7 @@
 Giao diện `hydra-pg-console` được thiết kế theo triết lý **Cleanroom Postgres Ivory Daylight** (độ tương phản cao, không làm mờ hậu cảnh trên canvas 3D, không cắt chữ elipsis):
 
 1. **Thanh Tiêu Đề Cố Định (Sticky Header):** Chứa nhãn hiệu `HYDRA PG`, huy hiệu `DETERMINISTIC TWIN`, nút nhảy nhanh xuống bàn phân tích (`SQL & WAL`), nút mở **Hồ Sơ Tài Liệu (`Docs & Tech`)**, bảng phím tắt (`? KEYS`) và công tắc song ngữ **EN / VI**.
-2. **Sân Khấu 3D Astrolabe (`lg:col-span-9`):** Khu vực hiển thị WebGL2 thời gian thực cho vòng 8 tháp PostgreSQL, 1,024 nút ảo, cụm B-Tree trung tâm và nhân vật Kiến trúc sư DBA + Router Console.
+2. **Sân Khấu 3D Astrolabe (`lg:col-span-9`):** Khu vực hiển thị WebGL2 thời gian thực cho vòng 8 tháp PostgreSQL, 1,024 nút ảo, cụm B-Tree trung tâm, cánh tay tách shard đồng thau (Brass Shard-Splitter Arm), cặp drone từ trường Autovacuum và Router Console.
 3. **Thanh Điều Khiển Cụm Phải (`lg:col-span-3`):** Hiển thị 4 thẻ KPI trực tiếp, 6 nút kịch bản tác động tức thì, lưới chọn tháp `S1..S8` và công cụ dò định tuyến khóa trên vòng băm (`Key-to-Shard Ring Probe`).
 4. **Phòng Phân Tích Chuyên Sâu (`#deep-workbench`):** Được nạp lười (`React.lazy`) bên dưới sân khấu 3D, gồm 5 mô-đun tính toán chuyên sâu kèm nút **Print A4 Runbook**.
 
@@ -33,7 +33,7 @@ Giao diện `hydra-pg-console` được thiết kế theo triết lý **Cleanroo
 ### 4 Góc Máy Cài Sẵn (Camera Presets)
 | Nút Camera | Mã Nội Bộ | Mục Đích Quan Sát / Inspection Focus |
 | --- | --- | --- |
-| **Ring Hero** (`Toàn vòng`) | `HERO` | Góc nhìn toàn cảnh 3/4 bao quát 8 tháp shard, vòng 1,024 vnode, Kiến trúc sư DBA và Router Console (tự xoay nhẹ khi đang phát). |
+| **Ring Hero** (`Toàn vòng`) | `HERO` | Góc nhìn toàn cảnh 3/4 bao quát 8 tháp shard, vòng 1,024 vnode, Cánh tay tách shard đồng thau, cặp drone Autovacuum và Router Console (tự xoay nhẹ khi đang phát). |
 | **MVCC Macro** (`Cận MVCC`) | `MVCC_MACRO` | Cận cảnh tháp đang chọn (hoặc `shard-03` nóng) ở bán kính `7.6`, soi rõ tầng trang Heap `8 KiB` và ranh giới dead-tuple. |
 | **Top WAL** (`Đỉnh WAL`) | `TOP_WAL` | Góc nhìn từ trên cao (`pitch = 1.28 rad`) lý tưởng để kiểm tra phân bổ vòng băm `360 deg`, luồng WAL đồng tâm và sóng 2PC. |
 | **Key Probe** (`Dò khóa`) | `KEY_PROBE` | Khóa góc máy theo tia laser dò khóa (`probeArmGroup`) chỉ chính xác vị trí góc phương vị của khóa đang tra cứu. |
@@ -44,12 +44,12 @@ Giao diện `hydra-pg-console` được thiết kế theo triết lý **Cleanroo
 
 Thanh **LIVE SHARDING** (`data-testid="living-sharding-bar"`) ở đáy sân khấu cho phép bạn chuyển thủ công giữa 4 pha vận hành thực tế hoặc bật nút **Auto** (`Auto-Cycle`) để hệ thống tự diễn hoạt liên hoàn theo chu kỳ `26.5 giây`:
 
-| Bước | Mã Pha (`ShardActivityPhaseId`) | Thời Lượng | Số Shard | QPS & P99 | WAL Lag & Skew | Diễn Biến Hình Ảnh 3D & Hành Động DBA |
+| Bước | Mã Pha (`ShardActivityPhaseId`) | Thời Lượng | Số Shard | QPS & P99 | WAL Lag & Skew | Diễn Biến Hình Ảnh 3D & Hoạt Động Cơ Khí Astrolabe |
 | --- | --- | --- | --- | --- | --- | --- |
-| **01** | `steady_oltp` (`Steady OLTP`) | `6.5 s` | `6` | `18,400 QPS` / `3.8 ms` | `1.2 ms` / `4.1%` | 36 con thoi SQL màu lam tỏa đều quanh 6 shard; màn hình console chế độ `0`; DBA theo dõi bình tĩnh. |
-| **02** | `hotspot_skew` (`Hotspot Skew`) | `6.5 s` | `6` | `52,600 QPS` / `46.4 ms` | `38.5 ms` / `74.8%` | `85%` con thoi hổ phách-đỏ dồn vào `shard-03`; vòng cảnh báo nhiệt quay quanh `shard-03`; DBA nghiêng người kiểm tra console. |
-| **03** | `online_split` (`Online Split`) | `7.0 s` | `8` | `48,900 QPS` / `4.9 ms` | `4.6 ms` / `16.4%` (`0 ms stall`) | Vòm nhân bản logic vàng-ngọc & 28 viên nang di trú dữ liệu sống sang `shard-07` và `shard-08`; DBA nâng tay phải điều phối cắt chuyển. |
-| **04** | `balanced_ring` (`Balanced Ring`) | `6.5 s` | `8` | `24,200 QPS` / `3.1 ms` | `0.6 ms` / `3.4%` | Vòng cân bằng ngọc bích bao phủ toàn bộ Astrolabe và nóc Console; xác nhận cụm 8 shard ổn định dưới `4 ms`. |
+| **01** | `steady_oltp` (`Steady OLTP`) | `6.5 s` | `6` | `18,400 QPS` / `3.8 ms` | `1.2 ms` / `4.1%` | 36 con thoi SQL & 16 tàu WAL màu lam vút qua lõi Raft; cánh tay tách shard đồng thau hiệu chuẩn vòng băm; cặp drone Autovacuum tuần tra quanh 6 tháp MVCC. |
+| **02** | `hotspot_skew` (`Hotspot Skew`) | `6.5 s` | `6` | `52,600 QPS` / `46.4 ms` | `38.5 ms` / `74.8%` | `85%` con thoi hổ phách-đỏ dồn vào `shard-03`; cánh tay đồng thau khóa chặt chùm tia lam vào `shard-03`; cặp drone từ trường hội tụ kiểm soát áp lực phình MVCC. |
+| **03** | `online_split` (`Online Split`) | `7.0 s` | `8` | `48,900 QPS` / `4.9 ms` | `4.6 ms` / `16.4%` (`0 ms stall`) | Cánh tay compa chiếu tia tách shard lam sáng giữa `shard-03` và `shard-07`/`08` đồng bộ với vòm nhân bản vàng-ngọc & 28 viên nang di trú sống không nghẽn ghi. |
+| **04** | `balanced_ring` (`Balanced Ring`) | `6.5 s` | `8` | `24,200 QPS` / `3.1 ms` | `0.6 ms` / `3.4%` | Cặp drone từ trường Autovacuum quét sạch gợn dead-tuple trên cả 8 tháp dưới vòng cân bằng ngọc bích, xác nhận cụm 8 shard ổn định dưới `4 ms`. |
 
 > **Lưu ý / Tip:** Khi bạn nhấp chọn trực tiếp một pha bất kỳ, chế độ `Auto` sẽ tự tắt để giữ nguyên trạng thái cho bạn phân tích; nhấn lại nút **Auto** để tiếp tục vòng lặp tự động.
 

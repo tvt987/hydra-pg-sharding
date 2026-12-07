@@ -245,7 +245,16 @@ describe("Wave 19G: Zero-Lag Hardening, Procedural Web Audio Foley & 4-Stop Guid
       expect(stop.titleVi.length).toBeGreaterThan(10);
       expect(stop.captionEn.length).toBeGreaterThan(10);
       expect(stop.captionVi.length).toBeGreaterThan(10);
+      expect(stop.titleEn).not.toMatch(/DBA|Database Architect/i);
+      expect(stop.titleVi).not.toMatch(/DBA|Kiến Trúc Sư/i);
+      expect(stop.captionEn).not.toMatch(/\bDBA\b|Database Architect/i);
+      expect(stop.captionVi).not.toMatch(/\bDBA\b|Kiến Trúc Sư/i);
     }
+    expect(HYDRA_GUIDED_TOUR_STOPS[0].id).toBe("splitter-console");
+    expect(HYDRA_GUIDED_TOUR_STOPS[0].titleEn).toContain("Brass Shard-Splitter Arm");
+    expect(HYDRA_GUIDED_TOUR_STOPS[0].titleVi).toContain("Tay Tách Shard Đồng Thau");
+    expect(TRANSLATIONS.en.studio.phaseSkewHint).not.toMatch(/\bDBA\b/i);
+    expect(TRANSLATIONS.vi.studio.phaseSkewHint).not.toMatch(/\bDBA\b|Kiến trúc sư/i);
 
     const ctrl = new HydraGuidedTourController();
     const out = createMutableCameraPose();
