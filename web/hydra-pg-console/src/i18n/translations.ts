@@ -62,6 +62,13 @@ export interface TranslationPack {
     phaseSplitHint: string;
     phaseBalancedLabel: string;
     phaseBalancedHint: string;
+    tourBtn: string;
+    tourStop: string;
+    tourPrev: string;
+    tourNext: string;
+    tourBadge: string;
+    soundOff: string;
+    soundOn: string;
   };
   wal2pc: {
     migrationTitle: string;
@@ -304,6 +311,13 @@ export const TRANSLATIONS: Record<Lang, TranslationPack> = {
       phaseSplitHint: "Golden logical-replication stream migrates hot keyspace live onto shard-07 & shard-08 with zero stalls",
       phaseBalancedLabel: "Balanced Ring",
       phaseBalancedHint: "Emerald equilibrium seal crowns astrolabe & router console confirming <4ms p99 latency",
+      tourBtn: "Tour",
+      tourStop: "Stop Tour",
+      tourPrev: "Prev stop",
+      tourNext: "Next stop",
+      tourBadge: "GUIDED TOUR",
+      soundOff: "Sound: OFF",
+      soundOn: "Sound: ON",
     },
     wal2pc: {
       migrationTitle: "Consistent-Hash vs Jump-Hash vs Modulo Key Migration",
@@ -544,6 +558,13 @@ export const TRANSLATIONS: Record<Lang, TranslationPack> = {
       phaseSplitHint: "Luồng nhân bản logic vàng-ngọc di trú nửa không gian khóa nóng sang shard mới không nghẽn ghi",
       phaseBalancedLabel: "Cân Bằng Toàn Cụm",
       phaseBalancedHint: "Vòng cân bằng ngọc bích bao phủ cụm và bảng điều phối xác nhận p99 dưới 4ms",
+      tourBtn: "Tour 3D",
+      tourStop: "Dừng Tour",
+      tourPrev: "Góc trước",
+      tourNext: "Góc kế",
+      tourBadge: "THAM QUAN 3D",
+      soundOff: "Âm Thanh: TẮT",
+      soundOn: "Âm Thanh: BẬT",
     },
     wal2pc: {
       migrationTitle: "So sánh Di trú Khóa: Consistent-Hash vs Jump-Hash vs Modulo",

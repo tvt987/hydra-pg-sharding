@@ -7,10 +7,32 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   build: {
     target: "esnext",
+    modulePreload: {
+      polyfill: true,
+      resolveDependencies(_filename, deps) {
+        return deps.filter(
+          (dep) =>
+            !dep.includes("ProjectDocsDrawer") &&
+            !dep.includes("workbench-deep") &&
+            !dep.includes("postprocessing") &&
+            !dep.includes("three-postprocessing") &&
+            !dep.includes("graphics-aaa"),
+        );
+      },
+    },
     rollupOptions: {
       output: {
         manualChunks(id) {
           const n = id.split("\\").join("/");
+          if (n.includes("vite/preload-helper") || n.includes("preload-helper")) {
+            return "vendor-react";
+          }
+          if (
+            n.includes("node_modules/three/examples/jsm/postprocessing") ||
+            n.includes("node_modules/postprocessing/")
+          ) {
+            return "three-postprocessing";
+          }
           if (
             n.includes("node_modules/three/") ||
             n.includes("/src/graphics/") ||
@@ -26,7 +48,7 @@ export default defineConfig({
           ) {
             return "vendor-react";
           }
-          if (n.includes("/src/engine/")) {
+          if (n.includes("/src/engine/") || n.includes("/src/engines/")) {
             return "engine-core";
           }
           if (

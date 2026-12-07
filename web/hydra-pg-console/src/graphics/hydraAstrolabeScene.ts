@@ -1,6 +1,13 @@
 import * as THREE from 'three';
 import type { RingVnode, ShardActivityPhaseId, ShardLoadSnapshot } from '../engine';
 import {
+  createMutableCameraPose,
+  HydraGuidedTourController,
+  type HydraTourCancelReason,
+  type HydraTourSnapshot,
+  type HydraTourStopSpec,
+} from '../engines/hydraGuidedTour';
+import {
   createLivingShardActors,
   type LivingShardActorsRig,
 } from './livingShardActors';
@@ -73,6 +80,8 @@ export interface HydraStageCallbacks {
   readonly onHudTelemetry?: (fps: number, cpuMs: number, tier: RenderTier) => void;
   readonly onCalloutUpdate?: (payload: ShardCalloutPayload) => void;
   readonly onSelectShard?: (shardId: string) => void;
+  readonly onTourStateChange?: (snapshot: HydraTourSnapshot) => void;
+  readonly onTourStopChanged?: (stop: HydraTourStopSpec) => void;
 }
 
 const MAX_TOWERS = 8;
@@ -164,6 +173,8 @@ export class HydraAstrolabeController {
   private readonly verticalStrutsInst: THREE.InstancedMesh;
 
   private readonly towers: TowerRig[] = [];
+  private readonly towerById = new Map<string, TowerRig>();
+  private readonly shardMap = new Map<string, ShardLoadSnapshot>();
   private readonly hitTargets: THREE.Object3D[] = [];
   private readonly centralChamberMat: THREE.ShaderMaterial;
   private readonly centralShroudMat: THREE.ShaderMaterial;
@@ -174,6 +185,10 @@ export class HydraAstrolabeController {
   private readonly probeArmGroup: THREE.Group;
   private readonly probeReticleMesh: THREE.Mesh;
   private readonly livingActors: LivingShardActorsRig;
+  private readonly tour = new HydraGuidedTourController();
+  private readonly tourPoseOut = createMutableCameraPose();
+  private readonly tourPoseStart = createMutableCameraPose();
+  private lastTourWallMs = 0;
 
   private readonly heroCenter = new THREE.Vector3(0, 1.4, 0);
   private readonly camTargetCurrent = new THREE.Vector3(0, 1.35, 0);
@@ -193,6 +208,7 @@ export class HydraAstrolabeController {
   private hoveredShardId: string | null = null;
   private activeLightingApplied: HydraLightingPreset | null = null;
   private lastVnodeSignature = '';
+  private lastCalloutSig = '';
   private cutawayProgress = 0.0;
   private vacuumWaveLevel = 0.0;
   private currentState: HydraSceneState;
@@ -202,6 +218,7 @@ export class HydraAstrolabeController {
   private readonly dummyObj = new THREE.Object3D();
   private readonly tmpColor = new THREE.Color();
   private readonly projScratch = new THREE.Vector3();
+  private readonly calloutWorldPos: [number, number, number] = [0, 0, 0];
 
   public constructor(
     container: HTMLElement,
@@ -257,7 +274,7 @@ export class HydraAstrolabeController {
     this.keyLight = new THREE.DirectionalLight('#fffaf0', 2.05);
     this.keyLight.position.set(11, 18, 12);
     this.keyLight.castShadow = true;
-    const shadowSize = isSw ? 512 : 2048;
+    const shadowSize = isSw ? 512 : Math.min(1024, this.runtime.tierProfile.shadowMapSize);
     this.keyLight.shadow.mapSize.set(shadowSize, shadowSize);
     this.keyLight.shadow.camera.near = 2;
     this.keyLight.shadow.camera.far = 48;
@@ -737,7 +754,7 @@ export class HydraAstrolabeController {
       walTube.userData.tvtHero = true;
       heroRoot.add(walTube);
 
-      this.towers.push({
+      const rig: TowerRig = {
         index: i,
         shardId,
         angleRad: ang,
@@ -754,7 +771,9 @@ export class HydraAstrolabeController {
         targetHeight: 2.6,
         currentRise: i < 6 ? 1.0 : 0.15,
         targetRise: i < 6 ? 1.0 : 0.15,
-      });
+      };
+      this.towers.push(rig);
+      this.towerById.set(shardId, rig);
     }
 
     // 11. Zero-Downtime Hot-Shard Split Rebalance Particle Beams (shard-03 -> shard-07 & shard-08)
@@ -860,9 +879,14 @@ export class HydraAstrolabeController {
       this.activeLightingApplied = next.lighting;
     }
 
-    // 2. Camera preset transitions
-    if (immediate || prev.cameraPreset !== next.cameraPreset || prev.selectedShardId !== next.selectedShardId) {
-      this.applyCameraPreset(next.cameraPreset, immediate);
+    // 2. Camera preset transitions (respect active Guided Tour unless user explicitly changes camera preset)
+    if (immediate) {
+      this.applyCameraPreset(next.cameraPreset, true);
+    } else if (prev.cameraPreset !== next.cameraPreset) {
+      this.cancelGuidedTourInternal('manual-camera');
+      this.applyCameraPreset(next.cameraPreset, false);
+    } else if (!this.tour.isActive() && prev.selectedShardId !== next.selectedShardId) {
+      this.applyCameraPreset(next.cameraPreset, false);
     }
 
     // 3. Rebuild 1,024-vnode InstancedMesh only when vnode ring changes (O(1) dirty check)
@@ -872,16 +896,16 @@ export class HydraAstrolabeController {
       this.lastVnodeSignature = vnodeSig;
     }
 
-    // 4. Update tower target heights, active rise, MVCC bloat strata & WAL conduit mode
-    const shardMap = new Map<string, ShardLoadSnapshot>();
+    // 4. Update tower target heights, active rise, MVCC bloat strata & WAL conduit mode (pre-allocated Map!)
+    this.shardMap.clear();
     for (const s of next.shards) {
-      shardMap.set(s.shardId, s);
+      this.shardMap.set(s.shardId, s);
     }
 
     const nightFactor = next.lighting === 'night' ? 1.0 : next.lighting === 'atelier' ? 0.45 : 0.0;
 
     for (const t of this.towers) {
-      const snap = shardMap.get(t.shardId);
+      const snap = this.shardMap.get(t.shardId);
       const isPresent = Boolean(snap);
       const isHot = Boolean(snap?.isHotShard) || (next.mode === 'HOT_SPIKE' && t.shardId === next.hotShardId);
       const isSplitTarget = Boolean(snap?.isSplitTarget);
@@ -964,18 +988,105 @@ export class HydraAstrolabeController {
   }
 
   public zoomStep(delta: number): void {
+    this.cancelGuidedTourInternal('wheel');
     this.targetOrbitRadius = Math.min(24.5, Math.max(7.2, this.targetOrbitRadius + delta));
   }
 
   public resetCamera(): void {
+    this.cancelGuidedTourInternal('manual-camera');
     this.applyCameraPreset('HERO', false);
+  }
+
+  public isTourActive(): boolean {
+    return this.tour.isActive();
+  }
+
+  public getTourSnapshot(): HydraTourSnapshot {
+    return this.tour.getSnapshot();
+  }
+
+  public startGuidedTour(stopIndex = 0): HydraTourSnapshot {
+    this.captureCurrentPose(this.tourPoseStart);
+    this.lastTourWallMs = typeof performance !== 'undefined' ? performance.now() : 0;
+    const snap = this.tour.start(this.tourPoseStart, stopIndex);
+    this.callbacks.onTourStateChange?.(snap);
+    this.callbacks.onTourStopChanged?.(snap.stop);
+    return snap;
+  }
+
+  public goToTourStop(stopIndex: number): HydraTourSnapshot {
+    this.captureCurrentPose(this.tourPoseStart);
+    this.lastTourWallMs = typeof performance !== 'undefined' ? performance.now() : 0;
+    const snap = this.tour.goToStop(this.tourPoseStart, stopIndex);
+    this.callbacks.onTourStateChange?.(snap);
+    this.callbacks.onTourStopChanged?.(snap.stop);
+    return snap;
+  }
+
+  public nextTourStop(): HydraTourSnapshot {
+    this.captureCurrentPose(this.tourPoseStart);
+    this.lastTourWallMs = typeof performance !== 'undefined' ? performance.now() : 0;
+    const snap = this.tour.nextStop(this.tourPoseStart);
+    this.callbacks.onTourStateChange?.(snap);
+    this.callbacks.onTourStopChanged?.(snap.stop);
+    return snap;
+  }
+
+  public prevTourStop(): HydraTourSnapshot {
+    this.captureCurrentPose(this.tourPoseStart);
+    this.lastTourWallMs = typeof performance !== 'undefined' ? performance.now() : 0;
+    const snap = this.tour.prevStop(this.tourPoseStart);
+    this.callbacks.onTourStateChange?.(snap);
+    this.callbacks.onTourStopChanged?.(snap.stop);
+    return snap;
+  }
+
+  public stopGuidedTour(reason: HydraTourCancelReason = 'user-stop'): HydraTourSnapshot {
+    return this.cancelGuidedTourInternal(reason);
+  }
+
+  private captureCurrentPose(dst: {
+    yaw: number;
+    pitch: number;
+    radius: number;
+    targetX: number;
+    targetY: number;
+    targetZ: number;
+  }): void {
+    dst.yaw = this.orbitYaw;
+    dst.pitch = this.orbitPitch;
+    dst.radius = this.orbitRadius;
+    dst.targetX = this.camTargetCurrent.x;
+    dst.targetY = this.camTargetCurrent.y;
+    dst.targetZ = this.camTargetCurrent.z;
+  }
+
+  private cancelGuidedTourInternal(reason: HydraTourCancelReason): HydraTourSnapshot {
+    if (!this.tour.isActive()) {
+      return this.tour.getSnapshot();
+    }
+    const snap = this.tour.cancel(reason);
+    this.targetOrbitYaw = this.orbitYaw;
+    this.targetOrbitPitch = this.orbitPitch;
+    this.targetOrbitRadius = this.orbitRadius;
+    this.camTargetDesired.copy(this.camTargetCurrent);
+    this.callbacks.onTourStateChange?.(snap);
+    return snap;
+  }
+
+  private setSceneBackgroundHex(hex: string): void {
+    if (this.scene.background instanceof THREE.Color) {
+      this.scene.background.set(hex);
+    } else {
+      this.scene.background = new THREE.Color(hex);
+    }
   }
 
   private applyLightingPreset(preset: HydraLightingPreset): void {
     const u = this.domeMat.uniforms;
     if (preset === 'daylight') {
       this.pmremDaylight.applyToScene(this.scene, 0.94);
-      this.scene.background = new THREE.Color('#ece7dc');
+      this.setSceneBackgroundHex('#ece7dc');
       (u.uZenithColor.value as THREE.Color).set('#d5e1ee');
       (u.uHorizonColor.value as THREE.Color).set('#f3eee3');
       (u.uFloorColor.value as THREE.Color).set('#ded6c6');
@@ -992,7 +1103,7 @@ export class HydraAstrolabeController {
       this.runtime.renderer.toneMappingExposure = 1.04;
     } else if (preset === 'atelier') {
       this.pmremAtelier.applyToScene(this.scene, 1.08);
-      this.scene.background = new THREE.Color('#27231e');
+      this.setSceneBackgroundHex('#27231e');
       (u.uZenithColor.value as THREE.Color).set('#211e1a');
       (u.uHorizonColor.value as THREE.Color).set('#3e352c');
       (u.uFloorColor.value as THREE.Color).set('#191613');
@@ -1009,7 +1120,7 @@ export class HydraAstrolabeController {
       this.runtime.renderer.toneMappingExposure = 1.08;
     } else {
       this.pmremNight.applyToScene(this.scene, 0.98);
-      this.scene.background = new THREE.Color('#071022');
+      this.setSceneBackgroundHex('#071022');
       (u.uZenithColor.value as THREE.Color).set('#060c1a');
       (u.uHorizonColor.value as THREE.Color).set('#122446');
       (u.uFloorColor.value as THREE.Color).set('#040814');
@@ -1126,15 +1237,13 @@ export class HydraAstrolabeController {
 
   private updateInstancedTowerParts(elapsedSec: number, force = false): void {
     const state = this.currentState;
-    const shardMap = new Map<string, ShardLoadSnapshot>();
-    for (const s of state.shards) shardMap.set(s.shardId, s);
 
     let bladeIdx = 0;
     let strutIdx = 0;
 
     for (let i = 0; i < this.towers.length; i++) {
       const t = this.towers[i];
-      const snap = shardMap.get(t.shardId);
+      const snap = this.shardMap.get(t.shardId);
       const isHot = Boolean(snap?.isHotShard) || (state.mode === 'HOT_SPIKE' && t.shardId === state.hotShardId);
       const isSplit = Boolean(snap?.isSplitTarget);
       const isFailed = state.failedShardId === t.shardId;
@@ -1244,14 +1353,43 @@ export class HydraAstrolabeController {
   }
 
   private readonly onFrame = (dt: number, elapsedSec: number, _scratch: StageScratchPool): void => {
-    // 1. Smoothly damp orbit camera
-    if (!this.isDragging && this.currentState.cameraPreset === 'HERO' && !this.currentState.paused) {
-      this.targetOrbitYaw += dt * 0.065;
+    // 1. Guided Cinematic Camera Tour (C2 smoothstep) OR smooth damped orbit camera
+    if (this.tour.isActive() && !this.currentState.paused) {
+      const nowMs = typeof performance !== 'undefined' ? performance.now() : 0;
+      const rawWallDt =
+        this.lastTourWallMs > 0 && nowMs > this.lastTourWallMs
+          ? (nowMs - this.lastTourWallMs) * 0.001
+          : dt;
+      this.lastTourWallMs = nowMs;
+      const tourDt = Math.min(0.25, Math.max(dt, rawWallDt));
+      const outcome = this.tour.step(tourDt, this.tourPoseOut);
+      if (outcome.active) {
+        this.orbitYaw = this.tourPoseOut.yaw;
+        this.orbitPitch = this.tourPoseOut.pitch;
+        this.orbitRadius = this.tourPoseOut.radius;
+        this.targetOrbitYaw = this.tourPoseOut.yaw;
+        this.targetOrbitPitch = this.tourPoseOut.pitch;
+        this.targetOrbitRadius = this.tourPoseOut.radius;
+        this.camTargetCurrent.set(
+          this.tourPoseOut.targetX,
+          this.tourPoseOut.targetY,
+          this.tourPoseOut.targetZ,
+        );
+        this.camTargetDesired.copy(this.camTargetCurrent);
+        if (outcome.stopChanged) {
+          this.callbacks.onTourStateChange?.(this.tour.getSnapshot());
+          this.callbacks.onTourStopChanged?.(outcome.stop);
+        }
+      }
+    } else {
+      if (!this.isDragging && this.currentState.cameraPreset === 'HERO' && !this.currentState.paused) {
+        this.targetOrbitYaw += dt * 0.065;
+      }
+      this.orbitYaw = dampValue(this.orbitYaw, this.targetOrbitYaw, 6.2, dt);
+      this.orbitPitch = dampValue(this.orbitPitch, this.targetOrbitPitch, 6.2, dt);
+      this.orbitRadius = dampValue(this.orbitRadius, this.targetOrbitRadius, 6.2, dt);
+      dampVector3(this.camTargetCurrent, this.camTargetDesired, 6.2, dt);
     }
-    this.orbitYaw = dampValue(this.orbitYaw, this.targetOrbitYaw, 6.2, dt);
-    this.orbitPitch = dampValue(this.orbitPitch, this.targetOrbitPitch, 6.2, dt);
-    this.orbitRadius = dampValue(this.orbitRadius, this.targetOrbitRadius, 6.2, dt);
-    dampVector3(this.camTargetCurrent, this.camTargetDesired, 6.2, dt);
     this.updateCameraTransform();
 
     // 2. Smoothly damp cutaway & autovacuum wash & tower heights
@@ -1285,25 +1423,31 @@ export class HydraAstrolabeController {
   private pushActiveCallout(): void {
     if (!this.callbacks.onCalloutUpdate) return;
     const focusId = this.hoveredShardId ?? this.currentState.selectedShardId;
-    const tower = this.towers.find((t) => t.shardId === focusId);
-    const snap = this.currentState.shards.find((s) => s.shardId === focusId);
+    const tower = this.towerById.get(focusId);
+    const snap = this.shardMap.get(focusId);
 
     if (!tower || !snap) {
-      this.callbacks.onCalloutUpdate({
-        visible: false,
-        x: 0,
-        y: 0,
-        shardId: '',
-        title: '',
-        subtitle: '',
-        statusTone: 'healthy',
-      });
+      if (this.lastCalloutSig !== 'hidden') {
+        this.lastCalloutSig = 'hidden';
+        this.callbacks.onCalloutUpdate({
+          visible: false,
+          x: 0,
+          y: 0,
+          shardId: '',
+          title: '',
+          subtitle: '',
+          statusTone: 'healthy',
+        });
+      }
       return;
     }
 
     const worldY = 0.65 + tower.currentHeight * tower.currentRise + 0.62;
+    this.calloutWorldPos[0] = tower.baseX;
+    this.calloutWorldPos[1] = worldY;
+    this.calloutWorldPos[2] = tower.baseZ;
     const proj = projectWorldToViewport(
-      [tower.baseX, worldY, tower.baseZ],
+      this.calloutWorldPos,
       this.camera,
       this.viewportW,
       this.viewportH,
@@ -1329,10 +1473,16 @@ export class HydraAstrolabeController {
           ? 'SPLIT TARGET'
           : 'PRIMARY · RAFT SYNC';
 
+    const cx = Math.round(Math.max(96, Math.min(this.viewportW - 110, proj.x)));
+    const cy = Math.round(Math.max(64, Math.min(this.viewportH - 72, proj.y)));
+    const sig = `${proj.visible ? 1 : 0}:${cx}:${cy}:${snap.shardId}:${tone}:${snap.loadSharePct.toFixed(1)}:${snap.deadTupleBloatPct.toFixed(1)}:${snap.vnodeCount}`;
+    if (sig === this.lastCalloutSig) return;
+    this.lastCalloutSig = sig;
+
     this.callbacks.onCalloutUpdate({
       visible: proj.visible,
-      x: Math.max(96, Math.min(this.viewportW - 110, proj.x)),
-      y: Math.max(64, Math.min(this.viewportH - 72, proj.y)),
+      x: cx,
+      y: cy,
       shardId: snap.shardId,
       title: `${snap.shardId.toUpperCase()} · ${roleTag}`,
       subtitle: `Load ${snap.loadSharePct.toFixed(1)}% · Bloat ${snap.deadTupleBloatPct.toFixed(1)}% · ${snap.vnodeCount} vn`,
@@ -1372,6 +1522,9 @@ export class HydraAstrolabeController {
       this.dragStartX = ev.clientX;
       this.dragStartY = ev.clientY;
       this.dragMovedPx += Math.hypot(dx, dy);
+      if (this.dragMovedPx >= 3 && this.tour.isActive()) {
+        this.cancelGuidedTourInternal('pointer-drag');
+      }
       this.targetOrbitYaw -= dx * 0.0065;
       this.targetOrbitPitch = Math.min(1.38, Math.max(0.16, this.targetOrbitPitch + dy * 0.0055));
       return;
@@ -1408,6 +1561,9 @@ export class HydraAstrolabeController {
   // Rule 12 Anti-Scroll-Trap: NEVER call preventDefault() on bare mouse wheel!
   // Bare wheel scrolls page natively; Ctrl/Meta/Alt + Wheel zooms 3D camera.
   private readonly onWheel = (ev: WheelEvent): void => {
+    if (this.tour.isActive()) {
+      this.cancelGuidedTourInternal('wheel');
+    }
     if (ev.ctrlKey || ev.metaKey || ev.altKey) {
       ev.preventDefault();
       this.zoomStep(ev.deltaY * 0.012);

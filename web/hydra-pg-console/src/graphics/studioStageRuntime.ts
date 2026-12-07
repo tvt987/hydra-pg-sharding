@@ -41,6 +41,16 @@ export interface RenderTierProfile {
 const SOFTWARE_GPU_PATTERN =
   /swiftshader|llvmpipe|softpipe|mesa\s+offscreen|microsoft\s+basic\s+render|virtualbox|vmware|swrast/i;
 
+const INTEGRATED_GPU_PATTERN =
+  /intel|uhd|iris|radeon\s+graphics|radeon\(tm\)\s+vega|vega\s+\d|mali|adreno|powervr/i;
+
+export function isPostProcessingBypassed(profile: RenderTierProfile): boolean {
+  if (profile.tier === 'balanced-swiftshader' || !profile.enableBloom) {
+    return true;
+  }
+  return INTEGRATED_GPU_PATTERN.test(profile.rendererString || '');
+}
+
 export function detectRenderTier(
   gl: WebGLRenderingContext | WebGL2RenderingContext | null,
 ): RenderTierProfile {
@@ -89,7 +99,7 @@ export function detectRenderTier(
     rendererString,
     vendorString,
     maxDpr: 2,
-    shadowMapSize: 2048,
+    shadowMapSize: 1024,
     enableBloom: false,
     minFrameIntervalMs: 0,
     shadowAutoUpdate: true,
@@ -482,7 +492,7 @@ export class StudioStageRuntime {
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.needsUpdate = true;
     this.renderer.shadowMap.type =
-      this.activeTier === 'balanced-swiftshader' ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+      this.activeTier === 'balanced-swiftshader' ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap;
     this.renderer.shadowMap.autoUpdate = this.activeTier === 'high-gpu';
     this.renderer.shadowMap.needsUpdate = true;
 
@@ -592,9 +602,7 @@ export class StudioStageRuntime {
   }
 
   private isIntegratedHardwareGpu(): boolean {
-    return /intel|uhd|iris|radeon\s+graphics|radeon\(tm\)\s+vega|vega\s+\d|mali|adreno|powervr/i.test(
-      this.tierProfile.rendererString || '',
-    );
+    return INTEGRATED_GPU_PATTERN.test(this.tierProfile.rendererString || '');
   }
 
   private readonly handleModalPause = (ev: Event): void => {

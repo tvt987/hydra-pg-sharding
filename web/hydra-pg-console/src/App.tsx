@@ -1,4 +1,14 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import {
+  lazy,
+  startTransition,
+  Suspense,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Activity,
   BookOpen,
@@ -41,9 +51,10 @@ import {
   type TwoPhaseCommitRequest,
   type WalReplicationRequest,
 } from "./engine";
+import { HydraAudioFoleyEngine } from "./engines/hydraAudioFoley";
+import type { HydraTourStopSpec } from "./engines/hydraGuidedTour";
 import { TRANSLATIONS, type Lang } from "./i18n/translations";
 import { resolveStudioShortcut } from "./utils/studioMotion";
-import HydraAstrolabeStage from "./components/HydraAstrolabeStage";
 import type {
   HydraCameraPreset,
   HydraClusterMode,
@@ -52,6 +63,7 @@ import type {
 } from "./graphics/hydraAstrolabeScene";
 import type { WorkbenchSection } from "./components/WorkbenchDeep";
 
+const HydraAstrolabeStage = lazy(() => import("./components/HydraAstrolabeStage"));
 const WorkbenchDeep = lazy(() => import("./components/WorkbenchDeep"));
 const ProjectDocsDrawer = lazy(() => import("./components/ProjectDocsDrawer"));
 
@@ -90,11 +102,41 @@ export default function App() {
   const [cameraResetSeq, setCameraResetSeq] = useState<number>(0);
   const [showShortcuts, setShowShortcuts] = useState<boolean>(false);
   const [docsOpen, setDocsOpen] = useState<boolean>(false);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(false);
+
+  const audioEngineRef = useRef<HydraAudioFoleyEngine | null>(null);
+
+  useEffect(() => {
+    const engine = new HydraAudioFoleyEngine();
+    audioEngineRef.current = engine;
+    const unsub = engine.subscribe((snap) => {
+      setSoundEnabled(snap.enabled);
+    });
+    return () => {
+      unsub();
+      engine.dispose();
+      audioEngineRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    audioEngineRef.current?.setExternalPause("docs", docsOpen);
+  }, [docsOpen]);
+
+  useEffect(() => {
+    audioEngineRef.current?.setExternalPause("sim", simPaused);
+  }, [simPaused]);
+
+  useEffect(() => {
+    audioEngineRef.current?.setPhase(activityState.phase, true);
+  }, [activityState.phase]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      setDeepMounted(true);
-    }, 200);
+      startTransition(() => {
+        setDeepMounted(true);
+      });
+    }, 350);
     return () => window.clearTimeout(timer);
   }, []);
 
@@ -153,23 +195,31 @@ export default function App() {
 
   const t = TRANSLATIONS[lang];
 
-  const rebalanceResult = useMemo(() => simulateRebalance(rebalanceReq), [rebalanceReq]);
-  const walResult = useMemo(() => simulateWalReplication(walReq), [walReq]);
-  const twoPcResult = useMemo(() => simulateTwoPhaseCommit(twoPcReq), [twoPcReq]);
+  const deferredRebalanceReq = useDeferredValue(rebalanceReq);
+  const deferredWalReq = useDeferredValue(walReq);
+  const deferredTwoPcReq = useDeferredValue(twoPcReq);
+  const deferredProbeKey = useDeferredValue(probeKey);
+
+  const rebalanceResult = useMemo(
+    () => simulateRebalance(deferredRebalanceReq),
+    [deferredRebalanceReq]
+  );
+  const walResult = useMemo(() => simulateWalReplication(deferredWalReq), [deferredWalReq]);
+  const twoPcResult = useMemo(() => simulateTwoPhaseCommit(deferredTwoPcReq), [deferredTwoPcReq]);
 
   const baseline = useMemo(
     () =>
       buildBaselineShards(
-        rebalanceReq.shardCount,
-        rebalanceReq.vnodesPerShard,
-        rebalanceReq.hashAlgorithm,
-        rebalanceReq.totalLogicalKeys
+        deferredRebalanceReq.shardCount,
+        deferredRebalanceReq.vnodesPerShard,
+        deferredRebalanceReq.hashAlgorithm,
+        deferredRebalanceReq.totalLogicalKeys
       ),
     [
-      rebalanceReq.shardCount,
-      rebalanceReq.vnodesPerShard,
-      rebalanceReq.hashAlgorithm,
-      rebalanceReq.totalLogicalKeys,
+      deferredRebalanceReq.shardCount,
+      deferredRebalanceReq.vnodesPerShard,
+      deferredRebalanceReq.hashAlgorithm,
+      deferredRebalanceReq.totalLogicalKeys,
     ]
   );
 
@@ -183,13 +233,13 @@ export default function App() {
     const count = activeShards.length;
     return new ConsistentHashRing(
       buildShardIds(count),
-      rebalanceReq.vnodesPerShard,
-      rebalanceReq.hashAlgorithm
+      deferredRebalanceReq.vnodesPerShard,
+      deferredRebalanceReq.hashAlgorithm
     );
-  }, [activeShards.length, rebalanceReq.vnodesPerShard, rebalanceReq.hashAlgorithm]);
+  }, [activeShards.length, deferredRebalanceReq.vnodesPerShard, deferredRebalanceReq.hashAlgorithm]);
 
   const probeInfo = useMemo(() => {
-    const clean = probeKey.trim() || "tenant-enterprise-hot#b000";
+    const clean = deferredProbeKey.trim() || "tenant-enterprise-hot#b000";
     const placement = activeRing.resolveKey(clean);
     const jumpBucket = computeJumpConsistentHash(
       computeSha256Uint64(clean),
@@ -199,7 +249,7 @@ export default function App() {
       placement,
       jumpShardId: `shard-${String(jumpBucket + 1).padStart(2, "0")}`,
     };
-  }, [activeRing, probeKey, activeShards.length]);
+  }, [activeRing, deferredProbeKey, activeShards.length]);
 
   const activeSkew =
     clusterMode === "BALANCED"
@@ -270,6 +320,22 @@ export default function App() {
         ? t.studio.atelier
         : t.studio.nightAudit;
 
+  const handleToggleSound = useCallback(() => {
+    audioEngineRef.current?.toggle();
+  }, []);
+
+  const handleTourStopSync = useCallback((stop: HydraTourStopSpec) => {
+    const spec = getShardActivitySpec(stop.linkedPhase);
+    audioEngineRef.current?.playTourStepCue(stop.index);
+    startTransition(() => {
+      setActivityState((prev) => selectShardActivityPhase(prev, stop.linkedPhase, true));
+      setFailedShardId(null);
+      setVacuumActive(false);
+      setClusterMode(spec.targetClusterMode);
+      setSelectedShardId(spec.focusShardId);
+    });
+  }, []);
+
   const handleToggleCutaway = () => {
     setCutawayEnabled((prev) => {
       const next = !prev;
@@ -280,12 +346,14 @@ export default function App() {
 
   const handleSelectActivityPhase = (phase: ShardActivityPhaseId) => {
     const spec = getShardActivitySpec(phase);
-    setActivityState((prev) => selectShardActivityPhase(prev, phase, true));
-    setFailedShardId(null);
-    setVacuumActive(false);
-    setClusterMode(spec.targetClusterMode);
-    setSelectedShardId(spec.focusShardId);
-    setCameraPreset("HERO");
+    startTransition(() => {
+      setActivityState((prev) => selectShardActivityPhase(prev, phase, true));
+      setFailedShardId(null);
+      setVacuumActive(false);
+      setClusterMode(spec.targetClusterMode);
+      setSelectedShardId(spec.focusShardId);
+      setCameraPreset("HERO");
+    });
   };
 
   const handleToggleAutoCycle = () => {
@@ -293,67 +361,83 @@ export default function App() {
   };
 
   const handleInjectSkew = () => {
-    setFailedShardId(null);
-    setVacuumActive(false);
-    setRebalanceReq((prev) => ({
-      ...prev,
-      hotTenantTrafficPct: 85.0,
-      hotShardIndex: Math.min(3, prev.shardCount),
-    }));
-    setActivityState((prev) => selectShardActivityPhase(prev, "hotspot_skew", true));
-    setClusterMode("HOT_SPIKE");
-    setSelectedShardId("shard-03");
-    setCameraPreset("MVCC_MACRO");
+    startTransition(() => {
+      setFailedShardId(null);
+      setVacuumActive(false);
+      setRebalanceReq((prev) => ({
+        ...prev,
+        hotTenantTrafficPct: 85.0,
+        hotShardIndex: Math.min(3, prev.shardCount),
+      }));
+      setActivityState((prev) => selectShardActivityPhase(prev, "hotspot_skew", true));
+      setClusterMode("HOT_SPIKE");
+      setSelectedShardId("shard-03");
+      setCameraPreset("MVCC_MACRO");
+    });
   };
 
   const handleSplitRebalance = () => {
-    setFailedShardId(null);
-    setActivityState((prev) => selectShardActivityPhase(prev, "online_split", true));
-    setClusterMode("REBALANCED");
-    setSelectedShardId("shard-07");
-    setCameraPreset("HERO");
+    audioEngineRef.current?.playRebalanceGlide();
+    startTransition(() => {
+      setFailedShardId(null);
+      setActivityState((prev) => selectShardActivityPhase(prev, "online_split", true));
+      setClusterMode("REBALANCED");
+      setSelectedShardId("shard-07");
+      setCameraPreset("HERO");
+    });
   };
 
   const handleTriggerFailover = () => {
-    setClusterMode("FAILOVER");
-    setFailedShardId("shard-03");
-    setSelectedShardId("shard-03");
-    setWalReq((prev) => ({ ...prev, commitMode: "on", simulatedHealthyStandbys: 1 }));
-    setCameraPreset("HERO");
+    startTransition(() => {
+      setClusterMode("FAILOVER");
+      setFailedShardId("shard-03");
+      setSelectedShardId("shard-03");
+      setWalReq((prev) => ({ ...prev, commitMode: "on", simulatedHealthyStandbys: 1 }));
+      setCameraPreset("HERO");
+    });
   };
 
   const handleTriggerVacuum = () => {
-    setVacuumActive((v) => !v);
-    setMvccReq((prev) => ({
-      ...prev,
-      pageFillfactor: 80,
-      autovacuumScaleFactor: 0.02,
-      autovacuumVacuumCostLimit: 2000,
-    }));
+    startTransition(() => {
+      setVacuumActive((v) => !v);
+      setMvccReq((prev) => ({
+        ...prev,
+        pageFillfactor: 80,
+        autovacuumScaleFactor: 0.02,
+        autovacuumVacuumCostLimit: 2000,
+      }));
+    });
   };
 
   const handleTriggerTwoPc = () => {
-    setFailedShardId(null);
-    setClusterMode("TWO_PC");
-    setTwoPcReq((prev) => ({ ...prev, participatingShards: 6, hotKeySkewPct: 45 }));
-    setCameraPreset("TOP_WAL");
+    audioEngineRef.current?.playQuorumCommitChime();
+    startTransition(() => {
+      setFailedShardId(null);
+      setClusterMode("TWO_PC");
+      setTwoPcReq((prev) => ({ ...prev, participatingShards: 6, hotKeySkewPct: 45 }));
+      setCameraPreset("TOP_WAL");
+    });
   };
 
   const handleResetBalanced = () => {
-    setFailedShardId(null);
-    setVacuumActive(false);
-    setCutawayEnabled(false);
-    setActivityState((prev) => selectShardActivityPhase(prev, "steady_oltp", true));
-    setClusterMode("BALANCED");
-    setSelectedShardId("shard-03");
-    setCameraPreset("HERO");
+    startTransition(() => {
+      setFailedShardId(null);
+      setVacuumActive(false);
+      setCutawayEnabled(false);
+      setActivityState((prev) => selectShardActivityPhase(prev, "steady_oltp", true));
+      setClusterMode("BALANCED");
+      setSelectedShardId("shard-03");
+      setCameraPreset("HERO");
+    });
   };
 
   const scrollToWorkbench = (targetSection?: WorkbenchSection) => {
-    setDeepMounted(true);
-    if (targetSection) {
-      setActiveSection(targetSection);
-    }
+    startTransition(() => {
+      setDeepMounted(true);
+      if (targetSection) {
+        setActiveSection(targetSection);
+      }
+    });
     window.setTimeout(() => {
       const el = document.getElementById("deep-workbench");
       el?.scrollIntoView({ behavior: "instant", block: "start" });
@@ -464,50 +548,73 @@ export default function App() {
       <main className="mx-auto max-w-[1416px] px-3 py-3.5 sm:px-5">
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           <div className="min-w-0 lg:col-span-9">
-            <HydraAstrolabeStage
-              state={sceneState}
-              resetSignal={cameraResetSeq}
-              activityPhase={activityState.phase}
-              autoCycle={activityState.autoCycle}
-              onSelectActivityPhase={handleSelectActivityPhase}
-              onToggleAutoCycle={handleToggleAutoCycle}
-              labels={{
-                daylight: t.studio.daylight,
-                atelier: t.studio.atelier,
-                nightAudit: t.studio.nightAudit,
-                cutaway: t.studio.cutaway,
-                camHero: t.studio.camHero,
-                camMacro: t.studio.camMacro,
-                camTop: t.studio.camTop,
-                camProbe: t.studio.camProbe,
-                pause: t.tab1.btnPause,
-                play: t.tab1.btnPlay,
-                resetCam: t.tab1.btnResetCam,
-                orbitHint: t.studio.orbitHint,
-                modeLabel,
-                lightingLabel,
-                livingBarLabel: t.studio.livingBarLabel,
-                livingAutoCycle: t.studio.livingAutoCycle,
-                livingZeroStall: t.studio.livingZeroStall,
-                phaseSteadyLabel: t.studio.phaseSteadyLabel,
-                phaseSteadyHint: t.studio.phaseSteadyHint,
-                phaseSkewLabel: t.studio.phaseSkewLabel,
-                phaseSkewHint: t.studio.phaseSkewHint,
-                phaseSplitLabel: t.studio.phaseSplitLabel,
-                phaseSplitHint: t.studio.phaseSplitHint,
-                phaseBalancedLabel: t.studio.phaseBalancedLabel,
-                phaseBalancedHint: t.studio.phaseBalancedHint,
-              }}
-              onChangeLighting={setLighting}
-              onChangeCamera={setCameraPreset}
-              onToggleCutaway={handleToggleCutaway}
-              onTogglePause={() => setSimPaused((v) => !v)}
-              onResetCamera={() => {
-                setCameraPreset("HERO");
-                setCameraResetSeq((n) => n + 1);
-              }}
-              onSelectShard={(sid) => setSelectedShardId(sid)}
-            />
+            <Suspense
+              fallback={
+                <div
+                  className="flex h-[590px] w-full items-center justify-center rounded-2xl border border-[#d6cfc0] bg-[#ece7dc] font-mono-tech text-xs text-[#475569] sm:h-[690px] lg:h-[736px]"
+                  data-testid="hydra-hero-stage-loading"
+                >
+                  <Database className="mr-2 h-4 w-4 text-[#1D4ED8]" />
+                  <span>HYDRA PG // Initializing 3D Consistent-Hash Astrolabe...</span>
+                </div>
+              }
+            >
+              <HydraAstrolabeStage
+                lang={lang}
+                state={sceneState}
+                resetSignal={cameraResetSeq}
+                activityPhase={activityState.phase}
+                autoCycle={activityState.autoCycle}
+                soundEnabled={soundEnabled}
+                onToggleSound={handleToggleSound}
+                onTourStopSync={handleTourStopSync}
+                onSelectActivityPhase={handleSelectActivityPhase}
+                onToggleAutoCycle={handleToggleAutoCycle}
+                labels={{
+                  daylight: t.studio.daylight,
+                  atelier: t.studio.atelier,
+                  nightAudit: t.studio.nightAudit,
+                  cutaway: t.studio.cutaway,
+                  camHero: t.studio.camHero,
+                  camMacro: t.studio.camMacro,
+                  camTop: t.studio.camTop,
+                  camProbe: t.studio.camProbe,
+                  pause: t.tab1.btnPause,
+                  play: t.tab1.btnPlay,
+                  resetCam: t.tab1.btnResetCam,
+                  orbitHint: t.studio.orbitHint,
+                  modeLabel,
+                  lightingLabel,
+                  livingBarLabel: t.studio.livingBarLabel,
+                  livingAutoCycle: t.studio.livingAutoCycle,
+                  livingZeroStall: t.studio.livingZeroStall,
+                  phaseSteadyLabel: t.studio.phaseSteadyLabel,
+                  phaseSteadyHint: t.studio.phaseSteadyHint,
+                  phaseSkewLabel: t.studio.phaseSkewLabel,
+                  phaseSkewHint: t.studio.phaseSkewHint,
+                  phaseSplitLabel: t.studio.phaseSplitLabel,
+                  phaseSplitHint: t.studio.phaseSplitHint,
+                  phaseBalancedLabel: t.studio.phaseBalancedLabel,
+                  phaseBalancedHint: t.studio.phaseBalancedHint,
+                  tourBtn: t.studio.tourBtn,
+                  tourStop: t.studio.tourStop,
+                  tourPrev: t.studio.tourPrev,
+                  tourNext: t.studio.tourNext,
+                  tourBadge: t.studio.tourBadge,
+                  soundOff: t.studio.soundOff,
+                  soundOn: t.studio.soundOn,
+                }}
+                onChangeLighting={setLighting}
+                onChangeCamera={setCameraPreset}
+                onToggleCutaway={handleToggleCutaway}
+                onTogglePause={() => setSimPaused((v) => !v)}
+                onResetCamera={() => {
+                  setCameraPreset("HERO");
+                  setCameraResetSeq((n) => n + 1);
+                }}
+                onSelectShard={(sid) => setSelectedShardId(sid)}
+              />
+            </Suspense>
           </div>
 
           <aside className="flex min-w-0 flex-col gap-3 lg:col-span-3">
@@ -760,20 +867,28 @@ export default function App() {
             <WorkbenchDeep
               t={t}
               activeSection={activeSection}
-              onChangeSection={setActiveSection}
+              onChangeSection={(sec) => startTransition(() => setActiveSection(sec))}
               rebalanceReq={rebalanceReq}
               onChangeRebalanceReq={(patch) =>
-                setRebalanceReq((prev) => ({ ...prev, ...patch }))
+                startTransition(() => setRebalanceReq((prev) => ({ ...prev, ...patch })))
               }
               rebalanceResult={rebalanceResult}
               walReq={walReq}
-              onChangeWalReq={(patch) => setWalReq((prev) => ({ ...prev, ...patch }))}
+              onChangeWalReq={(patch) =>
+                startTransition(() => setWalReq((prev) => ({ ...prev, ...patch })))
+              }
               twoPcReq={twoPcReq}
-              onChangeTwoPcReq={(patch) => setTwoPcReq((prev) => ({ ...prev, ...patch }))}
+              onChangeTwoPcReq={(patch) =>
+                startTransition(() => setTwoPcReq((prev) => ({ ...prev, ...patch })))
+              }
               mvccReq={mvccReq}
-              onChangeMvccReq={(patch) => setMvccReq((prev) => ({ ...prev, ...patch }))}
+              onChangeMvccReq={(patch) =>
+                startTransition(() => setMvccReq((prev) => ({ ...prev, ...patch })))
+              }
               planReq={planReq}
-              onChangePlanReq={(patch) => setPlanReq((prev) => ({ ...prev, ...patch }))}
+              onChangePlanReq={(patch) =>
+                startTransition(() => setPlanReq((prev) => ({ ...prev, ...patch })))
+              }
             />
           </Suspense>
         ) : (

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { startTransition, useDeferredValue, useMemo, useState } from "react";
 import {
   Activity,
   CheckCircle2,
@@ -73,20 +73,30 @@ export default function WorkbenchDeep({
 }: WorkbenchDeepProps) {
   const [migScenario, setMigScenario] = useState<"6to8" | "8to9" | "8to7">("6to8");
 
+  const deferredMigScenario = useDeferredValue(migScenario);
+  const deferredVnodes = useDeferredValue(rebalanceReq.vnodesPerShard);
+  const deferredHashAlg = useDeferredValue(rebalanceReq.hashAlgorithm);
+  const deferredWalReq = useDeferredValue(walReq);
+  const deferredTwoPcReq = useDeferredValue(twoPcReq);
+
   const migResult = useMemo(() => {
     const [shardsBefore, shardsAfter] =
-      migScenario === "6to8" ? [6, 8] : migScenario === "8to9" ? [8, 9] : [8, 7];
+      deferredMigScenario === "6to8"
+        ? [6, 8]
+        : deferredMigScenario === "8to9"
+          ? [8, 9]
+          : [8, 7];
     return compareMigrationRatios({
       shardsBefore,
       shardsAfter,
-      vnodesPerShard: rebalanceReq.vnodesPerShard,
-      hashAlgorithm: rebalanceReq.hashAlgorithm,
+      vnodesPerShard: deferredVnodes,
+      hashAlgorithm: deferredHashAlg,
       sampleKeyCount: 2048,
     });
-  }, [migScenario, rebalanceReq.vnodesPerShard, rebalanceReq.hashAlgorithm]);
+  }, [deferredMigScenario, deferredVnodes, deferredHashAlg]);
 
-  const walResult = useMemo(() => simulateWalReplication(walReq), [walReq]);
-  const twoPcResult = useMemo(() => simulateTwoPhaseCommit(twoPcReq), [twoPcReq]);
+  const walResult = useMemo(() => simulateWalReplication(deferredWalReq), [deferredWalReq]);
+  const twoPcResult = useMemo(() => simulateTwoPhaseCommit(deferredTwoPcReq), [deferredTwoPcReq]);
 
   const sections: readonly { id: WorkbenchSection; label: string }[] = [
     { id: "ring", label: t.studio.wbTabRing },
@@ -177,7 +187,7 @@ export default function WorkbenchDeep({
                   <button
                     key={id}
                     type="button"
-                    onClick={() => setMigScenario(id)}
+                    onClick={() => startTransition(() => setMigScenario(id))}
                     className={`rounded-lg border px-2.5 py-1 font-mono-tech text-xs font-semibold transition ${
                       migScenario === id
                         ? "border-[#1D4ED8] bg-[#EFF6FF] text-[#1D4ED8]"

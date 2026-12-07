@@ -30,6 +30,7 @@ export {
 
 export {
   detectRenderTier,
+  isPostProcessingBypassed,
   createScratchPool,
   clampDeltaTime,
   dampFactor,

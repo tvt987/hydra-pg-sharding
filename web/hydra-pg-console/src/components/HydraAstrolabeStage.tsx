@@ -1,8 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Activity,
   Camera,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Compass,
   Eye,
   Flame,
   GitBranch,
@@ -14,13 +17,23 @@ import {
   RefreshCw,
   RotateCcw,
   Scissors,
+  Square,
   Sun,
   Sunset,
+  Volume2,
+  VolumeX,
+  X,
 } from 'lucide-react';
 import {
   getShardActivitySpec,
   type ShardActivityPhaseId,
 } from '../engine/shardActivityDirector';
+import {
+  HYDRA_GUIDED_TOUR_STOPS,
+  type HydraTourSnapshot,
+  type HydraTourStopSpec,
+} from '../engines/hydraGuidedTour';
+import type { Lang } from '../i18n/translations';
 import {
   HydraAstrolabeController,
   type HydraCameraPreset,
@@ -55,14 +68,25 @@ export interface HydraAstrolabeStageLabels {
   readonly phaseSplitHint: string;
   readonly phaseBalancedLabel: string;
   readonly phaseBalancedHint: string;
+  readonly tourBtn: string;
+  readonly tourStop: string;
+  readonly tourPrev: string;
+  readonly tourNext: string;
+  readonly tourBadge: string;
+  readonly soundOff: string;
+  readonly soundOn: string;
 }
 
 interface HydraAstrolabeStageProps {
+  readonly lang: Lang;
   readonly state: HydraSceneState;
   readonly labels: HydraAstrolabeStageLabels;
   readonly resetSignal: number;
   readonly activityPhase: ShardActivityPhaseId;
   readonly autoCycle: boolean;
+  readonly soundEnabled: boolean;
+  readonly onToggleSound: () => void;
+  readonly onTourStopSync: (stop: HydraTourStopSpec) => void;
   readonly onSelectActivityPhase: (phase: ShardActivityPhaseId) => void;
   readonly onToggleAutoCycle: () => void;
   readonly onChangeLighting: (preset: HydraLightingPreset) => void;
@@ -74,11 +98,15 @@ interface HydraAstrolabeStageProps {
 }
 
 export default function HydraAstrolabeStage({
+  lang,
   state,
   labels,
   resetSignal,
   activityPhase,
   autoCycle,
+  soundEnabled,
+  onToggleSound,
+  onTourStopSync,
   onSelectActivityPhase,
   onToggleAutoCycle,
   onChangeLighting,
@@ -96,6 +124,17 @@ export default function HydraAstrolabeStage({
   const calloutSubRef = useRef<HTMLDivElement | null>(null);
   const onSelectShardRef = useRef(onSelectShard);
   onSelectShardRef.current = onSelectShard;
+  const onTourStopSyncRef = useRef(onTourStopSync);
+  onTourStopSyncRef.current = onTourStopSync;
+
+  const [tourSnap, setTourSnap] = useState<HydraTourSnapshot>(() => ({
+    active: false,
+    stopIndex: 0,
+    stop: HYDRA_GUIDED_TOUR_STOPS[0],
+    segment: 'idle',
+    progress01: 0,
+    lastCancelReason: null,
+  }));
 
   const isDarkHud = state.lighting !== 'daylight';
 
@@ -127,6 +166,8 @@ export default function HydraAstrolabeStage({
       },
       onCalloutUpdate: handleCallout,
       onSelectShard: (sid) => onSelectShardRef.current(sid),
+      onTourStateChange: (snap) => setTourSnap(snap),
+      onTourStopChanged: (stop) => onTourStopSyncRef.current(stop),
     });
 
     controllerRef.current = ctrl;
@@ -222,86 +263,210 @@ export default function HydraAstrolabeStage({
         <div ref={calloutSubRef} className="mt-0.5 text-[10px] opacity-90 whitespace-nowrap" />
       </div>
 
-      {/* Unified Responsive Top HUD Bar (0 overlap on 390px mobile & 1440px desktop) */}
-      <div className="pointer-events-none absolute top-2.5 right-2.5 left-2.5 z-20 flex flex-wrap items-center justify-between gap-1.5">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span
-            ref={fpsPillRef}
-            data-testid="stage-fps-pill"
-            className={`pointer-events-auto inline-flex items-center rounded-lg border px-2 py-1 font-mono-tech text-[10.5px] font-bold tracking-tight sm:px-2.5 sm:text-[11px] ${hudSurface}`}
-          >
-            60 FPS · 2.2ms | SW
-          </span>
+      {/* Unified Responsive Top HUD Bar + Conditional Guided Tour Strip (zero overlap at 390px & 1440px) */}
+      <div className="pointer-events-none absolute top-2.5 right-2.5 left-2.5 z-20 flex flex-col gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span
+              ref={fpsPillRef}
+              data-testid="stage-fps-pill"
+              className={`pointer-events-auto inline-flex items-center rounded-lg border px-2 py-1 font-mono-tech text-[10.5px] font-bold tracking-tight sm:px-2.5 sm:text-[11px] ${hudSurface}`}
+            >
+              60 FPS · 2.2ms | SW
+            </span>
 
-          <span
-            data-testid="stage-mode-status"
-            className={`hidden items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono-tech text-[11px] font-semibold sm:inline-flex ${hudSurface}`}
-          >
-            <Eye className="h-3.5 w-3.5 text-[#1d4ed8]" />
-            <span>{labels.modeLabel}</span>
-            <span className="opacity-50">|</span>
-            <span>{labels.lightingLabel}</span>
-            {state.cutawayEnabled && (
-              <>
-                <span className="opacity-50">|</span>
-                <span className="font-bold text-[#c26d1f]">CUTAWAY</span>
-              </>
-            )}
-          </span>
-        </div>
-
-        <div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
-          <div
-            className={`inline-flex items-center gap-0.5 rounded-lg border p-0.5 font-mono-tech text-[10.5px] sm:text-[11px] ${hudSurface}`}
-            role="group"
-            aria-label="Studio lighting atmosphere"
-          >
-            <button
-              type="button"
-              onClick={() => onChangeLighting('daylight')}
-              className={`inline-flex items-center gap-1 rounded-md px-1.5 py-1 font-semibold whitespace-nowrap transition sm:px-2 ${
-                state.lighting === 'daylight' ? hudBtnActive : hudBtnIdle
-              }`}
+            <span
+              data-testid="stage-mode-status"
+              className={`hidden items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono-tech text-[11px] font-semibold lg:inline-flex ${hudSurface}`}
             >
-              <Sun className="h-3 w-3 shrink-0" />
-              <span>{labels.daylight}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onChangeLighting('atelier')}
-              className={`inline-flex items-center gap-1 rounded-md px-1.5 py-1 font-semibold whitespace-nowrap transition sm:px-2 ${
-                state.lighting === 'atelier' ? hudBtnActive : hudBtnIdle
-              }`}
-            >
-              <Sunset className="h-3 w-3 shrink-0" />
-              <span>{labels.atelier}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onChangeLighting('night')}
-              className={`inline-flex items-center gap-1 rounded-md px-1.5 py-1 font-semibold whitespace-nowrap transition sm:px-2 ${
-                state.lighting === 'night' ? hudBtnActive : hudBtnIdle
-              }`}
-            >
-              <Moon className="h-3 w-3 shrink-0" />
-              <span>{labels.nightAudit}</span>
-            </button>
+              <Eye className="h-3.5 w-3.5 text-[#1d4ed8]" />
+              <span>{labels.modeLabel}</span>
+              <span className="opacity-50">|</span>
+              <span>{labels.lightingLabel}</span>
+              {state.cutawayEnabled && (
+                <>
+                  <span className="opacity-50">|</span>
+                  <span className="font-bold text-[#c26d1f]">CUTAWAY</span>
+                </>
+              )}
+            </span>
           </div>
 
-          <button
-            type="button"
-            onClick={onToggleCutaway}
-            aria-pressed={state.cutawayEnabled}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 font-mono-tech text-[10.5px] font-bold whitespace-nowrap transition sm:px-2.5 sm:py-1.5 sm:text-[11px] ${
-              state.cutawayEnabled
-                ? 'border-[#b45309] bg-[#b45309] text-white'
-                : hudSurface
-            }`}
-          >
-            <Scissors className="h-3.5 w-3.5 shrink-0" />
-            <span>{labels.cutaway}</span>
-          </button>
+          <div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
+            <div
+              className={`inline-flex items-center gap-0.5 rounded-lg border p-0.5 font-mono-tech text-[10.5px] sm:text-[11px] ${hudSurface}`}
+              role="group"
+              aria-label="Studio lighting atmosphere"
+            >
+              <button
+                type="button"
+                onClick={() => onChangeLighting('daylight')}
+                className={`inline-flex items-center gap-1 rounded-md px-1.5 py-1 font-semibold whitespace-nowrap transition sm:px-2 ${
+                  state.lighting === 'daylight' ? hudBtnActive : hudBtnIdle
+                }`}
+              >
+                <Sun className="h-3 w-3 shrink-0" />
+                <span>{labels.daylight}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeLighting('atelier')}
+                className={`inline-flex items-center gap-1 rounded-md px-1.5 py-1 font-semibold whitespace-nowrap transition sm:px-2 ${
+                  state.lighting === 'atelier' ? hudBtnActive : hudBtnIdle
+                }`}
+              >
+                <Sunset className="h-3 w-3 shrink-0" />
+                <span>{labels.atelier}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeLighting('night')}
+                className={`inline-flex items-center gap-1 rounded-md px-1.5 py-1 font-semibold whitespace-nowrap transition sm:px-2 ${
+                  state.lighting === 'night' ? hudBtnActive : hudBtnIdle
+                }`}
+              >
+                <Moon className="h-3 w-3 shrink-0" />
+                <span>{labels.nightAudit}</span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={onToggleCutaway}
+              aria-pressed={state.cutawayEnabled}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 font-mono-tech text-[10.5px] font-bold whitespace-nowrap transition sm:px-2.5 sm:py-1.5 sm:text-[11px] ${
+                state.cutawayEnabled
+                  ? 'border-[#b45309] bg-[#b45309] text-white'
+                  : hudSurface
+              }`}
+            >
+              <Scissors className="h-3.5 w-3.5 shrink-0" />
+              <span>{labels.cutaway}</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="stage-tour-toggle"
+              aria-pressed={tourSnap.active}
+              onClick={() => {
+                if (tourSnap.active) {
+                  controllerRef.current?.stopGuidedTour('user-stop');
+                } else {
+                  controllerRef.current?.startGuidedTour(0);
+                }
+              }}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 font-mono-tech text-[10.5px] font-bold whitespace-nowrap transition sm:px-2.5 sm:py-1.5 sm:text-[11px] ${
+                tourSnap.active
+                  ? 'border-[#047857] bg-[#047857] text-white'
+                  : hudSurface
+              }`}
+            >
+              {tourSnap.active ? (
+                <Square className="h-3 w-3 shrink-0" />
+              ) : (
+                <Compass className="h-3.5 w-3.5 shrink-0 text-[#1d4ed8]" />
+              )}
+              <span>
+                {tourSnap.active
+                  ? `${labels.tourBtn} ${tourSnap.stopIndex + 1}/4`
+                  : labels.tourBtn}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="stage-sound-toggle"
+              aria-pressed={soundEnabled}
+              onClick={onToggleSound}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 font-mono-tech text-[10.5px] font-bold whitespace-nowrap transition sm:px-2.5 sm:py-1.5 sm:text-[11px] ${
+                soundEnabled
+                  ? 'border-[#1d4ed8] bg-[#1d4ed8] text-white'
+                  : hudSurface
+              }`}
+            >
+              {soundEnabled ? (
+                <Volume2 className="h-3.5 w-3.5 shrink-0" />
+              ) : (
+                <VolumeX className="h-3.5 w-3.5 shrink-0 opacity-75" />
+              )}
+              <span>{soundEnabled ? labels.soundOn : labels.soundOff}</span>
+            </button>
+          </div>
         </div>
+
+        {tourSnap.active && (
+          <div
+            data-testid="stage-tour-banner"
+            className={`pointer-events-auto flex max-w-full flex-wrap items-center justify-between gap-2 self-start rounded-lg border px-2.5 py-1.5 font-mono-tech text-[10.5px] shadow-sm sm:text-[11px] ${hudSurface}`}
+            role="status"
+            aria-live="polite"
+          >
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="h-2 w-2 shrink-0 rounded-full bg-[#047857]" />
+                <span className="font-bold text-[#047857]">
+                  {labels.tourBadge} {tourSnap.stop.stepCode}/04
+                </span>
+                <span className="opacity-45">|</span>
+                <span className="font-bold">
+                  {lang === 'vi' ? tourSnap.stop.titleVi : tourSnap.stop.titleEn}
+                </span>
+              </div>
+              <span className="hidden text-[10px] opacity-80 sm:block">
+                {lang === 'vi' ? tourSnap.stop.captionVi : tourSnap.stop.captionEn}
+              </span>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1">
+              <div className="flex items-center gap-0.5" role="group" aria-label="Tour stops">
+                {HYDRA_GUIDED_TOUR_STOPS.map((stop) => {
+                  const isCurrent = tourSnap.stopIndex === stop.index;
+                  return (
+                    <button
+                      key={stop.id}
+                      type="button"
+                      onClick={() => controllerRef.current?.goToTourStop(stop.index)}
+                      aria-pressed={isCurrent}
+                      className={`rounded px-1.5 py-0.5 text-[10px] font-bold transition ${
+                        isCurrent ? 'bg-[#047857] text-white' : hudBtnIdle
+                      }`}
+                    >
+                      {stop.stepCode}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => controllerRef.current?.prevTourStop()}
+                aria-label={labels.tourPrev}
+                title={labels.tourPrev}
+                className={`rounded p-1 transition ${hudBtnIdle}`}
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => controllerRef.current?.nextTourStop()}
+                aria-label={labels.tourNext}
+                title={labels.tourNext}
+                className={`rounded p-1 transition ${hudBtnIdle}`}
+              >
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => controllerRef.current?.stopGuidedTour('user-stop')}
+                aria-label={labels.tourStop}
+                title={labels.tourStop}
+                className={`rounded p-1 transition ${hudBtnIdle}`}
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Unified Bottom Dock Inside Stage: Hydra PG Living Sharding Bar + Camera/Zoom Controls */}
